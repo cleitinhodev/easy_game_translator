@@ -42,5 +42,5 @@ if sys.platform.startswith("linux"):
             "libglib-2.0", "libgthread-2.0", "libpcre2-8", "libICE", "libSM", "libuuid")
     a.binaries = [b for b in a.binaries if not (os.path.basename(b[0]).startswith(_SYS) and b[1].startswith(("/usr/", "/lib")))]
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="EGTBackend", console=True, upx=False, icon=os.path.join(SPECPATH, '..', 'build', 'icon.ico'))
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="EGTBackend", console=True, upx=False, icon=os.path.join(SPECPATH, '..', 'buildres', 'icon.ico'))
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="EGTBackend")
