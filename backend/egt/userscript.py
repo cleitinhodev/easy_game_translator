@@ -26,6 +26,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -91,21 +92,28 @@ def sha256_file(path: str | os.PathLike) -> str:
     return h.hexdigest()
 
 
-_hash_cache: dict[str, tuple[float, int, str]] = {}
+_hash_cache: dict[str, tuple[tuple, str]] = {}
 _hash_lock = threading.Lock()
 
 
-def current_hash(path: str) -> str:
-    """SHA-256 com cache por (mtime, tamanho): não relê o arquivo inteiro a cada tradução."""
+def _stat_key(st: os.stat_result) -> tuple:
+    return (st.st_size, st.st_mtime_ns, getattr(st, "st_ctime_ns", 0), getattr(st, "st_ino", 0))
+
+
+def current_hash(path: str, fresh: bool = False) -> str:
+    """SHA-256 com cache por (tamanho, mtime/ctime em ns, inode): não relê o arquivo inteiro a cada tradução.
+    fresh=True relê sempre e atualiza o cache (usado na confirmação: reaprovar não mostra mais "alterado")."""
     st = os.stat(path)
     key = os.path.abspath(path)
-    with _hash_lock:
-        hit = _hash_cache.get(key)
-        if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
-            return hit[2]
+    sk = _stat_key(st)
+    if not fresh:
+        with _hash_lock:
+            hit = _hash_cache.get(key)
+            if hit and hit[0] == sk:
+                return hit[1]
     h = sha256_file(path)
     with _hash_lock:
-        _hash_cache[key] = (st.st_mtime, st.st_size, h)
+        _hash_cache[key] = (sk, h)
     return h
 
 
@@ -244,9 +252,10 @@ def _kill_tree(proc: subprocess.Popen) -> None:
 
 def _reader(stream, cap: int, buf: list, flag: list) -> None:
     total = 0
+    read = getattr(stream, "read1", stream.read)     # read1: entrega o que já chegou (não espera 64 KB / o fim)
     try:
         while True:
-            chunk = stream.read(65536)
+            chunk = read(65536)
             if not chunk:
                 break
             if total < cap:
@@ -258,16 +267,38 @@ def _reader(stream, cap: int, buf: list, flag: list) -> None:
         pass
 
 
+_JSON_START = re.compile(r'\{\s*"')
+# caracteres de controle (menos \t \n \r) e os que invertem/isolam a direção do texto (U+202A–202E, U+2066–2069)
+_UNSAFE_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+
+
+def strip_unsafe(text: str) -> str:
+    """Remove só controles e "overrides" de direção (ZWJ, ZWNJ, LRM e RLM ficam: árabe, hebraico e índico usam)."""
+    return _UNSAFE_CHARS.sub("", text) if text else text
+
+
+def looks_like_json(text: str) -> bool:
+    """Só `{"…` conta como JSON (4.1 beta 2). Texto puro que começa com "{" — ex.: "{player} venceu" — continua texto."""
+    return bool(_JSON_START.match(text))
+
+
 def parse_output(raw: str, n: int) -> tuple[list[str], str]:
     """(saídas, formato). JSON {"outputs": [...]} ou texto puro (dual: separado por uma linha '---')."""
+    outs, fmt = _parse_output(strip_unsafe(raw), n)
+    return [strip_unsafe(o) for o in outs], fmt         # de novo: o JSON pode trazer "\u0000"/"\u202e" escapados
+
+
+def _parse_output(raw: str, n: int) -> tuple[list[str], str]:
     text = raw.lstrip("\ufeff").strip()
     if not text:
         raise ScriptError("empty")
-    if text.startswith("{"):
+    if looks_like_json(text):
         try:
             data = json.loads(text)
-        except ValueError:
-            data = None
+        except ValueError as exc:
+            raise ScriptError("bad_output", f"JSON inválido: {exc}"[:200]) from None
+        if not isinstance(data, dict):
+            raise ScriptError("bad_output", "JSON inválido")
         if isinstance(data, dict):
             if data.get("error"):
                 raise ScriptError("script_error", str(data["error"])[:300])
@@ -322,12 +353,20 @@ def execute(path: str, payload: dict, timeout: float = DEFAULT_TIMEOUT) -> tuple
           threading.Thread(target=_reader, args=(proc.stderr, MAX_STDERR, err_buf, err_big), daemon=True)]
     for t in th:
         t.start()
-    try:
+    def _feed():
         try:
             proc.stdin.write(data)
-            proc.stdin.close()
-        except (BrokenPipeError, OSError):
+        except (BrokenPipeError, OSError, ValueError):
             pass                                     # o script não leu a entrada: tudo bem, vale o que ele imprimir
+        try:
+            proc.stdin.close()
+        except (BrokenPipeError, OSError, ValueError):
+            pass
+    # 4.1 beta 2: a entrada vai numa thread — um script que não lê o stdin (com imagem grande em base64) não
+    # trava mais antes do relógio do tempo limite começar.
+    feeder = threading.Thread(target=_feed, daemon=True, name="egt-script-stdin")
+    try:
+        feeder.start()
         try:
             proc.wait(timeout=max(0.5, float(timeout)))
         except subprocess.TimeoutExpired:
@@ -452,6 +491,6 @@ def inspect(path: str) -> dict:
     p = os.path.abspath(os.path.expanduser(path or ""))
     if not path or not os.path.isfile(p):
         raise ScriptError("not_found", os.path.basename(path or ""))
-    d = {"path": p, "name": os.path.basename(p), "size": os.path.getsize(p), "sha256": sha256_file(p)}
+    d = {"path": p, "name": os.path.basename(p), "size": os.path.getsize(p), "sha256": current_hash(p, fresh=True)}
     d.update(runtime_info(p))
     return d

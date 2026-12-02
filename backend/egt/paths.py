@@ -56,9 +56,8 @@ def database_file() -> Path:
 
 
 def profiles_dir() -> Path:
-    d = config_dir() / "profiles"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from . import safeio                     # um ARQUIVO chamado "profiles" não impede mais a abertura (4.1 beta 2)
+    return safeio.ensure_dir(config_dir() / "profiles")
 
 
 def logs_dir() -> Path:

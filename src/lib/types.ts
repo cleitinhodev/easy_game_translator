@@ -98,6 +98,8 @@ export interface Snapshot {
   autocheck?: AutoCheck
   script?: ScriptInfo
   ocr_script?: OcrScriptInfo
+  /** 4.1 beta 2: arquivos danificados recuperados na abertura (a interface avisa uma vez) */
+  notices?: { code: string; file: string; backup: string }[]
 }
 
 export interface ChannelView {

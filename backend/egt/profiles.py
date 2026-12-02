@@ -4,14 +4,13 @@ Per-game profiles: regions, OCR engine, alphabet, target language, preprocessing
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-from . import paths
+from . import paths, safeio
 from .capture.screen import normalize_bbox
 from .languages import ALPHABETS, DEFAULT_ALPHABET, LANG_NAMES, NAME_TO_CODE
 from .preprocess import PreprocessOptions
@@ -93,56 +92,103 @@ class Profile:
         return out
 
 
+# nomes de dispositivo do Windows: "CON.json", "nul.json"… não são arquivos de verdade
+_WIN_RESERVED = frozenset({"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+                           *(f"LPT{i}" for i in range(1, 10))})
+
+
 def slug(name: str) -> str:
+    """Nome do perfil → nome de arquivo seguro (o nome real fica DENTRO do JSON)."""
     s = re.sub(r"[^\w\- ]+", "", name, flags=re.UNICODE).strip().replace(" ", "_")
-    return s[:60] or "perfil"
+    s = s.lstrip("_")[:60].rstrip(". ")          # "_…" é reservado (sessão automática); ponto/espaço no fim: Windows
+    if not s:
+        return "perfil"
+    if s.split(".")[0].upper() in _WIN_RESERVED:
+        s += "_perfil"
+    return s
 
 
 class ProfileStore:
     def __init__(self, directory: Optional[Path] = None):
         self.dir = Path(directory) if directory else paths.profiles_dir()
-        self.dir.mkdir(parents=True, exist_ok=True)
+        safeio.ensure_dir(self.dir)
 
-    def _file(self, name: str) -> Path:
-        return self.dir / f"{slug(name)}.json"
-
-    def list(self) -> list[str]:
-        names = []
+    # 4.1 beta 2: o perfil é encontrado pelo NOME guardado no JSON (sem diferenciar maiúsculas), não pelo nome do
+    # arquivo — "Jogo 1" e "Jogo_1" não viram mais o mesmo arquivo, e excluir um não apaga o outro.
+    def _entries(self) -> list[tuple[Path, str]]:
+        out = []
         for f in sorted(self.dir.glob("*.json")):
             if f.stem == LAST_SESSION:
                 continue
-            try:
-                names.append(str(json.loads(f.read_text(encoding="utf-8")).get("name") or f.stem))
-            except (OSError, ValueError):
+            data, err = safeio.read_json(f)
+            if err is not None:
                 continue
-        return names
+            out.append((f, str((data.get("name") if isinstance(data, dict) else "") or f.stem)))
+        return out
+
+    def _find(self, name: str) -> Optional[Path]:
+        key = (name or "").strip().casefold()
+        for f, n in self._entries():
+            if n.strip().casefold() == key:
+                return f
+        return None
+
+    def _new_file(self, name: str) -> Path:
+        base = slug(name)
+        try:
+            taken = {f.name.casefold() for f in self.dir.iterdir()}
+        except OSError:
+            taken = set()
+        taken.add(f"{LAST_SESSION}.json".casefold())
+        cand, n = f"{base}.json", 2
+        while cand.casefold() in taken:
+            cand, n = f"{base}-{n}.json", n + 1
+        return self.dir / cand
+
+    def exists(self, name: str) -> bool:
+        return self._find(name) is not None
+
+    def list(self) -> list[str]:
+        return [n for _f, n in self._entries()]
 
     def save(self, profile: Profile) -> Path:
-        f = self._file(profile.name)
-        f.write_text(json.dumps(profile.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+        f = self._find(profile.name) or self._new_file(profile.name)
+        safeio.atomic_write_json(f, profile.to_dict())
         return f
 
     def load(self, name: str) -> Optional[Profile]:
+        f = self._find(name)
+        if f is None:
+            return None
+        data, err = safeio.read_json(f)
+        if err is not None or not isinstance(data, dict):
+            log.warning("perfil %r ilegível: %s", name, err)
+            return None
         try:
-            return Profile.from_dict(json.loads(self._file(name).read_text(encoding="utf-8")))
-        except (OSError, ValueError) as exc:
+            return Profile.from_dict(data)
+        except (TypeError, ValueError, AttributeError) as exc:
             log.warning("perfil %r ilegível: %s", name, exc)
             return None
 
     def delete(self, name: str) -> bool:
+        f = self._find(name)
+        if f is None:
+            return False
         try:
-            self._file(name).unlink()
+            f.unlink()
             return True
         except OSError:
             return False
 
-    # sessão automática
+    # sessão automática (gravação atômica: queda no meio não deixa o arquivo pela metade)
     def save_last(self, profile: Profile) -> None:
-        d = profile.to_dict()
-        (self.dir / f"{LAST_SESSION}.json").write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+        safeio.atomic_write_json(self.dir / f"{LAST_SESSION}.json", profile.to_dict())
 
     def load_last(self) -> Optional[Profile]:
+        data, err = safeio.read_json(self.dir / f"{LAST_SESSION}.json")
+        if err is not None or not isinstance(data, dict):
+            return None
         try:
-            return Profile.from_dict(json.loads((self.dir / f"{LAST_SESSION}.json").read_text(encoding="utf-8")))
-        except (OSError, ValueError):
+            return Profile.from_dict(data)
+        except (TypeError, ValueError, AttributeError):
             return None

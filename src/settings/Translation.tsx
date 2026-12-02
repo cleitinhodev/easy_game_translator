@@ -5,7 +5,7 @@ import { IChevron, IDown, IGlobe, IKey, IMonitor, IUp, IWifiOff } from '@/compon
 import { Button, Chip, Select, Switch, TextInput } from '@/components/ui'
 import { numLocale } from '@/lib/i18n'
 import { useStore, useT } from '@/store'
-import type { TrEngine, TrField, TrMeta, TrTest } from '@/lib/types'
+import type { Settings, TrEngine, TrField, TrMeta, TrTest } from '@/lib/types'
 import { Result, Row, Section } from './parts'
 import { useRemoveSecret } from './Ai'
 
@@ -71,9 +71,14 @@ export function TranslationTab() {
     useStore.setState({ engines: next.map((x) => engines.find((e) => e.id === x)!) })   // otimista (anima na hora)
     patch({ 'translation.order': next })
   }
-  const toggle = (id: string, on: boolean) => {
-    useStore.setState({ engines: engines.map((e) => (e.id === id ? { ...e, enabled: on } : e)) })
-    patch({ 'translation.enabled': engines.filter((e) => (e.id === id ? on : e.enabled)).map((e) => e.id) })
+  const toggle = async (id: string, on: boolean) => {
+    useStore.setState({ engines: engines.map((e) => (e.id === id ? { ...e, enabled: on } : e)) })   // otimista
+    // 4.1 beta 2: o servidor liga/desliga só este (sem lista velha) e lembra o que o usuário desligou — a
+    // verificação automática da intro não religa
+    try {
+      const r = await api.post<{ engines: TrEngine[]; settings: Settings }>('/api/translation/toggle', { engine: id, on })
+      useStore.setState({ engines: r.engines, settings: r.settings })
+    } catch (e: any) { useStore.getState().toast('error', String(e.message)); refreshEngines() }
   }
   const runOne = useCallback(async (id: string, text: string, src = 'en') => {
     setResults((r) => ({ ...r, [id]: 'busy' }))

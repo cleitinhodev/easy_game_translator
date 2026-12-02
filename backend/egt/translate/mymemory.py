@@ -42,6 +42,12 @@ def pick_match(query: str, data: dict) -> str:
         return human[0]["translation"]
     best = ((data.get("responseData") or {}).get("translatedText") or "").strip()
     if best and not bad(best):
+        # 4.1 beta 2: se o translatedText veio de uma memória humana de OUTRA frase (match "fuzzy", ex.: 0,96 para
+        # "…lazy dog" quando o jogo mostrou "…lazy"), ele inventa conteúdo → recusa e a fila passa ao próximo tradutor.
+        src = [m for m in matches if (m.get("translation") or "").strip() == best]
+        if src and all(not str(m.get("created-by", "")).upper().startswith("MT")
+                       and _norm(m.get("segment", "")) != q for m in src):
+            return ""
         return best
     return ""
 

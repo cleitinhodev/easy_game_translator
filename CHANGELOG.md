@@ -2,6 +2,51 @@
 
 Todas as mudanças das versões 4.x. Datas no formato AAAA-MM-DD.
 
+## 4.1.0-beta.2 — 2026-12-02 (pré-lançamento "4.1 beta 2")
+
+> Versão **em teste**, só com correções (nenhuma função nova, nada mudou no jeito de usar). A versão estável (segura)
+> continua sendo a **4.0.9**. Correções vindas de um teste de QA que simulou um usuário leigo procurando falhas
+> (IDs `EGT-xxx` do relatório).
+
+- **O app abre mesmo com arquivos danificados** (EGT-001, 002, 004, 005, 019, 022):
+  - `settings.json` com uma seção de tipo errado (ex.: `"box": null`) não derruba mais o app; só aquela seção volta ao padrão.
+  - Um valor inválido (ex.: `"stable_ms": "abc"`) volta ao padrão **sozinho** — antes apagava todas as configurações, inclusive
+    as chaves de API cifradas e a aprovação dos scripts, e o arquivo era regravado na hora.
+  - Arquivos salvos com BOM (Bloco de Notas) ou em UTF-16 são lidos normalmente.
+  - Arquivo ilegível (`settings.json`, `glossary.json`) não é mais apagado calado: o original fica guardado ao lado como
+    `<nome>.bad-AAAAMMDD-HHMMSS` (só as 3 cópias mais novas; "Remover chave" também apaga essas cópias) e a interface avisa.
+  - Banco `egt.sqlite3` corrompido (ou uma pasta no lugar dele) é guardado como `.bad-<data>` e recriado (só tem cache e
+    histórico); se nem isso der, o app usa um banco temporário em memória em vez de não abrir.
+  - Uma regra ruim no glossário é ignorada sozinha (antes sumia o glossário inteiro); um arquivo chamado `profiles` no lugar
+    da pasta não impede mais a abertura.
+  - Gravação atômica (arquivo temporário + troca) no glossário, nos perfis e na sessão.
+- **Verificação automática respeita o que você desligou**: um tradutor desligado por você não é religado (nem testado) na
+  intro. Ao atualizar, os tradutores **pagos** (com chave) que estavam desligados contam como desligados por você; os grátis
+  continuam podendo ser ligados pela verificação. Ligar de novo um tradutor volta a valer a verificação. Novo endpoint
+  `POST /api/translation/toggle`.
+- **Sessão salva logo depois de cada mudança** (EGT-012): região, idiomas e motor são salvos ~1 s depois de mudar, não só ao
+  fechar — queda do app, antivírus ou desligar o PC não fazem mais perder a região.
+- **Perfis** (EGT-010, 011): o perfil é achado pelo nome guardado dentro do arquivo — "Jogo 1" e "Jogo_1" (ou "🎮" e "🔥")
+  não viram mais o mesmo arquivo, excluir um não apaga o outro, um perfil chamado `_last_session` não sobrescreve a sessão,
+  nomes reservados do Windows (`CON`, `NUL`, `COM1`…) funcionam. Salvar com o nome de outro perfil existente pede confirmação.
+- **Scripts** (tradução e OCR):
+  - O tempo limite vale mesmo quando o script não lê a entrada (imagem grande em base64) (EGT-008).
+  - A resposta não se perde se o script deixar um processo filho rodando (EGT-007).
+  - Saída que começa com `{"` e não é JSON válido vira erro claro (antes o JSON quebrado virava o "texto"); texto puro que
+    começa com `{` — ex.: `{player} venceu` — continua sendo texto (EGT-023).
+  - Reaprovar um script logo depois de editar não mostra mais "arquivo alterado" por engano (EGT-006).
+  - Caracteres de controle e de inversão de direção (U+202A–202E, U+2066–2069) são removidos da saída; ZWJ/ZWNJ/LRM/RLM ficam
+    (árabe, hebraico e escritas índicas usam) (EGT-037).
+- **MyMemory** (continua o 1º da fila): uma memória humana de **outra frase** (ex.: "…lazy dog" para "…lazy") é recusada e a
+  fila passa ao próximo tradutor, sem deixar o MyMemory "em espera" (EGT-015).
+- **Mensagens**: o diálogo de erro fatal mostra um título traduzido (antes `error.backend_title`) (EGT-020); "Reiniciar backend"
+  que falha agora mostra o motivo; o ⚠ não aparece mais duplicado em "não foi possível traduzir" (EGT-025).
+- `check:links --online`: 404 em links do próprio repositório agora conta como link quebrado (o repositório é público) (EGT-040).
+- **Build**: os ícones do instalador saíram de `build/` para `buildres/` (`directories.buildResources`).
+- 6 textos novos nos 20 idiomas. 71 testes novos do backend (`tests/test_beta2_fixes.py`).
+- Branches: a partir desta versão cada versão publicada tem um branch com o **mesmo nome do número da versão**
+  (`4.1.0-beta.1`, `4.1.0-beta.2`…); `stable-x.y.z` continuam sendo as versões seguras aprovadas.
+
 ## 4.1.0-beta.1 — 2026-11-15 (pré-lançamento "4.1 beta")
 
 > Versão **em teste**. A versão estável (segura) continua sendo a **4.0.9**.

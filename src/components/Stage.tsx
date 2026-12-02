@@ -82,7 +82,7 @@ function Pane({ kind, ch, compact }: { kind: 'original' | 'translation'; ch: Cha
         ) : (
           <p className="placeholder">{t('main.waiting')}</p>
         )}
-        {isTr && !v.ok && v.error && <div className="pane-error">⚠ {t('main.translate_fail')}</div>}
+        {isTr && !v.ok && v.error && <div className="pane-error">{t('main.translate_fail')}</div>}
       </div>
     </div>
   )

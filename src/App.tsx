@@ -47,6 +47,15 @@ function BackendBanner() {
   const ready = useStore((s) => s.ready)
   const [late, setLate] = useState(false)
   const [busy, setBusy] = useState(false)
+  const toast = useStore((s) => s.toast)
+  const restart = async () => {
+    setBusy(true)
+    try {
+      const r = await window.egt!.restartBackend()
+      if (r && r.ok === false) toast('error', t('banner.restart_failed', { error: String(r.error || '?').split('\n')[0].slice(0, 200) }), 12000)
+    } catch (e: any) { toast('error', t('banner.restart_failed', { error: String(e?.message || e).slice(0, 200) }), 12000) }
+    setBusy(false)
+  }
   useEffect(() => {
     if (conn === 'online') { setLate(false); return }
     const id = setTimeout(() => setLate(true), 2500)
@@ -58,7 +67,7 @@ function BackendBanner() {
       {show && (
         <motion.div className="banner" role="alert" initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
           <span className="spinner" /> <span>{t('banner.reconnecting')}</span>
-          {late && window.egt && <Button size="sm" busy={busy} onClick={async () => { setBusy(true); await window.egt!.restartBackend(); setBusy(false) }}>{t('banner.restart')}</Button>}
+          {late && window.egt && <Button size="sm" busy={busy} onClick={restart}>{t('banner.restart')}</Button>}
         </motion.div>
       )}
     </AnimatePresence>

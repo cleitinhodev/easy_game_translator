@@ -26,7 +26,7 @@ from .. import APP_AUTHOR, APP_NAME, __version__, logsetup, paths
 from .. import ocr as ocr_mod
 from ..app import AppController
 from ..capture.screen import list_monitors, normalize_bbox
-from ..config import apply_changes, public_view
+from ..config import apply_changes, public_view, set_engine_enabled
 from ..languages import ALPHABETS
 from ..ocr.tesseract import TesseractBackend, find_tesseract
 from ..preprocess import preprocess
@@ -66,6 +66,11 @@ class SettingsPatch(BaseModel):
 
 class NameBody(BaseModel):
     name: str = Field(min_length=1, max_length=60)
+
+
+class EngineToggle(BaseModel):
+    engine: str = Field(min_length=1, max_length=40)
+    on: bool
 
 
 class OcrTestBody(BaseModel):
@@ -406,6 +411,20 @@ def create_app(ctrl: AppController, token: str, hub: Optional[EventHub] = None,
         if any(p.startswith("ocr_script.") for p in changed):
             broadcast_ocr_script()
         return {"changed": changed, "settings": public_view(ctrl.settings)}
+
+    @api.post("/translation/toggle")
+    def toggle_engine(body: EngineToggle):
+        """4.1 beta 2: liga/desliga UM tradutor a partir do estado do servidor. Desligar aqui = "desligado pelo
+        usuário" (a verificação automática da intro não religa)."""
+        from ..translate.providers import BY_ID
+        if body.engine not in BY_ID:
+            raise HTTPException(422, "motor desconhecido")
+        set_engine_enabled(ctrl.settings, body.engine, body.on)
+        ctrl.settings_changed(paths=["translation.enabled"])
+        broadcast_settings()
+        engines = ctrl.translation_engines()
+        hub.publish({"type": "engines", "data": engines})
+        return {"ok": True, "engines": engines, "settings": public_view(ctrl.settings)}
 
     # ---------------------------------------------------------------- modo Scripts
 

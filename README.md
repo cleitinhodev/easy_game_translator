@@ -12,7 +12,8 @@ Funciona **offline** depois de instalado (OCR local, cache de traduções e moto
 > A anterior, [4.0.6](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.6), continua disponível (branch `stable-4.0.6`).
 > Veja a [política de versão estável](#versão-estável-versão-segura).
 >
-> 🧪 **Em teste: [4.1 beta](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.1)** (pré-lançamento, `v4.1.0-beta.1`) — traz os [Scripts de OCR](#scripts-de-ocr-41-beta).
+> 🧪 **Em teste: [4.1 beta 2](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)** (pré-lançamento, `v4.1.0-beta.2`) — traz os [Scripts de OCR](#scripts-de-ocr-41-beta)
+> e as correções de robustez do teste de QA (o app abre mesmo com arquivos de configuração danificados, entre outras).
 > Use se quiser experimentar; para o dia a dia, fique na **4.0.9** (estável).
 >
 > 📖 **Tutorial online com imagens:** <https://cleitinhodev.github.io/homepage/projects/easy-game-translator-tutorial/>
@@ -399,7 +400,7 @@ print(json.dumps({"outputs": saidas}, ensure_ascii=False))
 
 ## Scripts de OCR (4.1 beta)
 
-> 🧪 **Em teste na [4.1 beta](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.1)** (pré-lançamento). A versão estável continua sendo a
+> 🧪 **Em teste na [4.1 beta 2](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)** (pré-lançamento). A versão estável continua sendo a
 > **[4.0.9](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.9)**, que não tem esta função.
 
 Em **Opções › OCR › Quem lê o texto da tela** escolha **Meu script** para usar **o seu próprio programa de OCR** no lugar dos
@@ -623,7 +624,7 @@ electron/  main.cjs  windows.cjs  backend.cjs  preload.cjs  util.cjs
 src/       App.tsx  store.ts  components/  settings/  views/  styles/  lib/  api/
 shared/    i18n/<idioma>.json (20 idiomas) + _locales.json
 scripts/   dev.mjs  check-links.mjs  publish-github.md  setup-python.mjs  build-backend.mjs  test-backend.mjs  check-i18n.mjs  e2e/
-build/ resources/   ícones (.ico/.png), bandeja e licenças das fontes
+buildres/ resources/ ícones (.ico/.png), bandeja e licenças das fontes
 docs/      screenshots/
 ```
 
@@ -650,10 +651,18 @@ onde voltar:
 |---|---|---|
 | [`stable-4.0.9`](https://github.com/cleitinhodev/easy_game_translator/tree/stable-4.0.9) | [4.0.9](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.9) | ✅ **versão segura atual** (recomendada) |
 | [`stable-4.0.6`](https://github.com/cleitinhodev/easy_game_translator/tree/stable-4.0.6) | [4.0.6](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.6) | versão segura anterior |
-| `main` (tag [`v4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.1)) | 4.1 beta | 🧪 **pré-lançamento em teste** (Scripts de OCR) — não é versão segura |
-| `main` | em desenvolvimento | as próximas versões podem trazer mudanças e testes novos |
+| [`4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.2) (tag [`v4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)) | 4.1 beta 2 | 🧪 **pré-lançamento em teste** (Scripts de OCR + correções do teste de QA) — não é versão segura |
+| [`4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.1) (tag [`v4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.1)) | 4.1 beta | pré-lançamento anterior (guardado como estava) |
+| `main` | em desenvolvimento | acompanha a versão em teste mais recente; as próximas podem trazer mudanças e testes novos |
 
-Os branches `stable-*` e as tags de versão (`v4.0.x`) **não são alterados** depois de publicados.
+**Nomes dos branches** (a partir da 4.1 beta 2):
+
+- `stable-x.y.z` → **versões seguras** aprovadas (ex.: `stable-4.0.9`). Nunca mudam.
+- `x.y.z` ou `x.y.z-beta.n` → **branch de cada versão**, com o mesmo nome do número da versão (ex.: `4.1.0-beta.1`,
+  `4.1.0-beta.2`). Guarda o código exato daquela versão, então dá para voltar a qualquer uma.
+- `main` → a versão mais recente em desenvolvimento/teste.
+
+Os branches `stable-*`, os branches de versão já publicados e as tags (`v4.0.x`, `v4.1.0-beta.n`) **não são alterados** depois de publicados.
 
 **Como voltar para uma versão anterior (rollback):**
 
@@ -663,7 +672,8 @@ Os branches `stable-*` e as tags de versão (`v4.0.x`) **não são alterados** d
    abrir o arquivo antigo. **.deb:** `sudo apt install --allow-downgrades ./EasyGameTranslator-<versão>-amd64.deb`.
 4. Suas configurações (`%APPDATA%\EasyGameTranslator` no Windows, `~/.config/EasyGameTranslator` no Linux) são mantidas.
    Se algo estranhar, faça uma cópia dessa pasta antes de voltar. Chaves salvas numa versão mais nova podem precisar ser coladas de novo.
-5. Código-fonte de uma versão segura: `git checkout stable-4.0.9` (ou `stable-4.0.6`).
+5. Código-fonte de uma versão segura: `git checkout stable-4.0.9` (ou `stable-4.0.6`). De qualquer versão publicada:
+   `git checkout 4.1.0-beta.1` (branch com o número da versão) ou a tag `v4.1.0-beta.1`.
 
 ## Histórico de versões
 
@@ -729,6 +739,8 @@ an optional component manager, **20 UI languages** (including Arabic RTL) and 14
   API keys are stored encrypted (Windows DPAPI, bound to your Windows user; on Linux the system keyring or a weaker
   machine-bound AES-GCM fallback) and can be wiped with *Options › AI › Remove key*. Monitor your own Gemini token usage at
   <https://aistudio.google.com>.
+- **Branches**: `stable-x.y.z` = approved safe versions; `x.y.z` / `x.y.z-beta.n` = one branch per published version
+  (e.g. `4.1.0-beta.2`); `main` = latest version in development/testing. Current pre-release: [4.1 beta 2](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2).
 - **OCR Scripts (4.1 beta, pre-release — stable is still 4.0.9)**: *Options › OCR › Who reads the screen text → My script* runs
   your own OCR program instead of the built-in engines (only one is active; translation is unaffected). It receives
   `{"version":1,"kind":"ocr","mode":"single|dual","images":[{"channel","path" (preprocessed PNG),"raw_path" (original PNG),...}],...}`

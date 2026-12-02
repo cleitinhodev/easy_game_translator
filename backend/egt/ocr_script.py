@@ -46,7 +46,7 @@ from PIL import Image
 
 from .languages import alphabet as get_alphabet
 from .ocr.base import OcrError, OcrResult
-from .userscript import CONTRACT_VERSION, SEPARATOR, ScriptError, ScriptRunner, execute
+from .userscript import CONTRACT_VERSION, SEPARATOR, ScriptError, ScriptRunner, execute, looks_like_json, strip_unsafe
 
 log = logging.getLogger(__name__)
 
@@ -91,14 +91,16 @@ def _conf(v) -> Optional[float]:
 
 def parse_ocr_output(raw: str, n: int) -> tuple[list[tuple[str, Optional[float]]], str]:
     """[(texto, confiança|None)] × n e o formato ("json" | "text"). Levanta ScriptError."""
-    text = (raw or "").lstrip("\ufeff").strip()
+    text = strip_unsafe(raw or "").lstrip("\ufeff").strip()
     if not text:
         return [("", None)] * n, "text"           # nada impresso = nenhum texto lido (igual a um motor embutido)
-    if text.startswith("{"):
+    if looks_like_json(text):                     # 4.1 beta 2: `{"` quebrado = erro (não vira "texto do OCR")
         try:
             data = json.loads(text)
-        except ValueError:
-            data = None
+        except ValueError as exc:
+            raise ScriptError("bad_output", f"JSON inválido: {exc}"[:200]) from None
+        if not isinstance(data, dict):
+            raise ScriptError("bad_output", "JSON inválido")
         if isinstance(data, dict):
             if data.get("error"):
                 raise ScriptError("script_error", str(data["error"])[:300])
@@ -121,7 +123,7 @@ def parse_ocr_output(raw: str, n: int) -> tuple[list[tuple[str, Optional[float]]
                     t = ""
                 if not isinstance(t, str):
                     raise ScriptError("bad_output", '"outputs" deve ser uma lista de textos')
-                res.append((t.strip()[:MAX_TEXT], _conf(c)))
+                res.append((strip_unsafe(t).strip()[:MAX_TEXT], _conf(c)))
             if len(res) != n:
                 raise ScriptError("count", f"{len(res)}/{n}")
             return res, "json"

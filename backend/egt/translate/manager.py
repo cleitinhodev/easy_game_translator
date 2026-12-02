@@ -74,6 +74,10 @@ class TranslationManager:
 
     def _fail(self, eid: str, exc: Exception) -> None:
         st = self._st(eid)
+        if getattr(exc, "code", "") == "low_quality":   # problema DAQUELA frase, não do serviço: sem espera
+            st.last_error, st.last_code = str(exc), error_code(exc)
+            log.info("motor %s: tradução recusada (%s); a fila segue", eid, exc)
+            return
         st.fails += 1
         delay = min(MAX_COOLDOWN, 2.0 ** min(st.fails, 7))
         if isinstance(exc, RateLimited) and exc.retry_after:

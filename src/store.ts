@@ -176,12 +176,19 @@ export const useStore = create<State>((set, get) => {
       if (window.egt) cfg = await window.egt.getConfig()
       else {
         const q = new URLSearchParams(location.search)   // modo navegador (testes/dev sem Electron)
-        cfg = { port: Number(q.get('port')), token: q.get('token') || '', platform: 'linux', version: '4.1.0-beta.1', isDev: true, material: 'none', appOrigin: '', e2e: false, userData: '' }
+        cfg = { port: Number(q.get('port')), token: q.get('token') || '', platform: 'linux', version: '4.1.0-beta.2', isDev: true, material: 'none', appOrigin: '', e2e: false, userData: '' }
       }
       configureApi(cfg.port, cfg.token)
       set({ appVersion: cfg.version || '' })
       if (cfg.e2e) { (window as unknown as Record<string, unknown>).__egt = useStore; (window as unknown as Record<string, unknown>).__egtResolve = resolveLang }   // só no modo E2E de desenvolvimento
-      try { applySnapshot(await api.state()) } catch { /* o WS tenta de novo */ }
+      try {
+        const snap = await api.state()
+        applySnapshot(snap)
+        for (const n of snap.notices || []) {     // 4.1 beta 2: arquivo danificado recuperado (cópia guardada ao lado)
+          const key = n.code === 'db_reset' ? 'notice.db_reset' : 'notice.file_repaired'
+          get().toast('warn', get().t(key, { file: n.file, backup: n.backup || '-' }), 15000)
+        }
+      } catch { /* o WS tenta de novo */ }
       connectEvents(handle, (up) => {
         set({ conn: up ? 'online' : 'offline' })
         if (up) get().refreshThumb('uni')

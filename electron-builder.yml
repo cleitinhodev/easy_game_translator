@@ -3,7 +3,7 @@ productName: Easy Game Translator
 copyright: CleitinhoDEV
 directories:
   output: release
-  buildResources: build
+  buildResources: buildres   # 4.1 beta 2: fora de build/ (pasta descartável em alguns ambientes de build)
 files:
   - electron/**/*.cjs
   - dist/**/*
@@ -27,13 +27,13 @@ win:
       arch: [x64]
     - target: portable
       arch: [x64]
-  icon: build/icon.ico
+  icon: buildres/icon.ico
   signAndEditExecutable: true
   signExecutable: false
 nsis:
-  installerIcon: build/icon.ico
-  uninstallerIcon: build/icon.ico
-  installerHeaderIcon: build/icon.ico
+  installerIcon: buildres/icon.ico
+  uninstallerIcon: buildres/icon.ico
+  installerHeaderIcon: buildres/icon.ico
   artifactName: EasyGameTranslator-${version}-setup.${ext}
   oneClick: false
   perMachine: false
@@ -45,7 +45,7 @@ nsis:
 portable:
   artifactName: EasyGameTranslator-${version}-portable.${ext}
 linux:
-  icon: build/icon.png
+  icon: buildres/icon.png
   target: [AppImage]
   category: Utility
   synopsis: Tradutor de jogos em tempo real com OCR

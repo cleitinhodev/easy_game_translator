@@ -51,7 +51,7 @@ for (const doc of ['README.md', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md', 'scrip
 }
 if (process.argv.includes('--online')) {            // opcional: confere que cada link externo responde (precisa de internet)
   for (const l of [...new Set(external)]) {
-    try { const r = await fetch(l, { method: 'GET', redirect: 'follow' }); if (r.status >= 400 && r.status !== 403 && !(r.status === 404 && /github\.com\/cleitinhodev\/easy_game_translator/.test(l)))   /* repositório privado: 404 sem login */ { console.log('link quebrado:', r.status, l); bad++ } else console.log(r.status, l, '→', new URL(r.url).hostname) }
+    try { const r = await fetch(l, { method: 'GET', redirect: 'follow' }); if (r.status >= 400 && r.status !== 403)   /* 4.1 beta 2: o repositório é público — 404 é link quebrado de verdade */ { console.log('link quebrado:', r.status, l); bad++ } else console.log(r.status, l, '→', new URL(r.url).hostname) }
     catch (e) { console.log('falhou:', l, String(e)); bad++ }
   }
 }

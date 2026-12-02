@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Callable, Optional
 
 from . import ocr as ocr_mod
-from . import paths
+from . import paths, safeio
 from .capture.screen import ScreenGrabber, list_monitors, normalize_bbox
 from .config import Settings
 from .db import Database
@@ -72,6 +72,8 @@ class AppController:
         self.autocheck_state: dict = {"state": "idle", "done": 0, "total": 0, "passed": [], "failed": [],
                                       "activated": [], "running": []}
         self._ac_lock = threading.Lock()
+        self._session_timer: Optional[threading.Timer] = None
+        self._session_lock = threading.Lock()
         self.running = False
         self.last_error = ""
         self.last_translation: dict = {}
@@ -133,13 +135,38 @@ class AppController:
         self.settings.set("capture.interval", profile.interval, save=False)
         self.sync()
         self.pipeline.refresh("full")              # troca de perfil: novas regiões/idioma/OCR, reprocessa já
+        self.schedule_session_save()
 
     def save_session(self) -> None:
+        with self._session_lock:
+            if self._session_timer is not None:
+                self._session_timer.cancel()
+                self._session_timer = None
         try:
             self.profiles.save_last(self.profile)
             self.settings.save()
         except OSError as exc:
             log.warning("não salvou a sessão: %s", exc)
+
+    SESSION_DEBOUNCE = 1.0      # s — 4.1 beta 2: a sessão é salva logo depois de cada mudança (não só ao fechar)
+
+    def schedule_session_save(self) -> None:
+        """Salva a sessão (região, idiomas, motor…) ~1 s depois da última mudança: queda do app, antivírus ou
+        desligar o PC não fazem mais perder a região escolhida."""
+        def run():
+            with self._session_lock:
+                self._session_timer = None
+            try:
+                self.profiles.save_last(self.profile)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("não salvou a sessão: %s", exc)
+        with self._session_lock:
+            if self._session_timer is not None:
+                self._session_timer.cancel()
+            t = threading.Timer(self.SESSION_DEBOUNCE, run)
+            t.daemon = True
+            self._session_timer = t
+            t.start()
 
     # -- mudanças rápidas (UI)
     def set_region(self, channel: str, bbox) -> bool:
@@ -149,12 +176,14 @@ class AppController:
         if bbox is None:
             setattr(self.profile, attr, None)
             self.sync()
+            self.schedule_session_save()
             return True
         box = normalize_bbox(bbox)
         if not box:
             return False
         setattr(self.profile, attr, list(box))
         self.sync()
+        self.schedule_session_save()
         return True
 
     def update_profile(self, **kw) -> list[str]:
@@ -209,6 +238,8 @@ class AppController:
                 continue
             changed.append(k)
         self.sync()
+        if changed:
+            self.schedule_session_save()
         return changed
 
     def settings_changed(self, reset_ocr: bool = False, paths: Optional[list] = None) -> None:
@@ -501,8 +532,11 @@ class AppController:
                 notify(dict(self.autocheck_state))
                 return dict(self.autocheck_state)
             facts = engine_factories(self.settings, timeout=self.AUTOCHECK_TIMEOUT)
+            skip = set(self.settings.get("translation.user_disabled") or [])   # nem testa (não gasta cota paga)
             cands = []
             for eid, fac in facts.items():
+                if eid in skip:
+                    continue
                 try:
                     eng = fac()
                     if eng.available()[0]:
@@ -540,7 +574,8 @@ class AppController:
                 passed = list(st["passed"])
             tr = self.settings.section("translation")
             enabled = list(tr.get("enabled", []))
-            new = [e for e in passed if e not in enabled]
+            user_off = set(tr.get("user_disabled") or [])      # desligado pelo usuário: nunca religa sozinho
+            new = [e for e in passed if e not in enabled and e not in user_off]
             if new:
                 order = [e for e in tr.get("order", []) if e in facts] + [e for e in facts if e not in tr.get("order", [])]
                 en = set(enabled) | set(new)
@@ -582,6 +617,7 @@ class AppController:
             "script": self.script.info(),
             "ocr_script": self.ocr_script.info(),
             "metrics": self.metrics(),
+            "notices": safeio.notices(),       # 4.1 beta 2: arquivos recuperados na abertura (a UI avisa uma vez)
         }
 
     def shutdown(self) -> None:

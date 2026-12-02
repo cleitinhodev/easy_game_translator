@@ -14,7 +14,7 @@ import threading
 from pathlib import Path
 from typing import Any, Optional
 
-from . import paths, vault
+from . import paths, safeio, vault
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +57,7 @@ DEFAULTS: dict[str, Any] = {
                   "gcloud", "baidu", "youdao", "niutrans", "argos"],
         "enabled": ["mymemory", "google", "bing"],
         "autocheck": True,          # 4.0.9: ao abrir, testa os tradutores (texto de exemplo) e liga os que responderem
+        "user_disabled": [],        # 4.1 beta 2: desligados PELO USUÁRIO — a verificação automática nunca os religa
         "cache_only": False,
         "mymemory_email": "",       # CIFRADO (opcional: aumenta a cota grátis)
         "mozhi_url": "",            # "" = alterna entre as instâncias públicas conhecidas
@@ -131,11 +132,16 @@ def to_accelerator(combo: str) -> str:
     return "+".join(out)
 
 
-def _merge(base: dict, over: dict) -> dict:
+def _merge(base: dict, over: dict, bad: Optional[list] = None, prefix: str = "") -> dict:
+    """Junta o arquivo do usuário sobre os padrões. Uma SEÇÃO com tipo errado (ex.: "box": null) não substitui o
+    padrão dela (4.1 beta 2 — antes derrubava o app); o caminho vai para `bad`."""
     out = copy.deepcopy(base)
     for k, v in (over or {}).items():
         if isinstance(v, dict) and isinstance(out.get(k), dict):
-            out[k] = _merge(out[k], v)
+            out[k] = _merge(out[k], v, bad, f"{prefix}{k}.")
+        elif isinstance(out.get(k), dict):
+            if bad is not None:
+                bad.append(prefix + k)
         elif k in out:
             out[k] = v
     return out
@@ -180,6 +186,22 @@ def _clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
+def _seed_user_disabled(tr: dict) -> None:
+    """4.1 beta 2 (migração única): os tradutores PAGOS (com chave) que estão desligados contam como desligados pelo
+    usuário — a verificação automática não os liga sozinha. Os grátis não entram (uma abertura sem internet não pode
+    impedir que voltem a ser ligados)."""
+    try:
+        from .translate.providers import BY_ID
+    except Exception:  # noqa: BLE001
+        return
+    enabled = tr.get("enabled") if isinstance(tr.get("enabled"), list) else []
+    ud = [e for e in (tr.get("user_disabled") or []) if isinstance(e, str)]
+    for eid, prov in BY_ID.items():
+        if prov.kind == "key" and eid not in enabled and eid not in ud:
+            ud.append(eid)
+    tr["user_disabled"] = ud
+
+
 class Settings:
     """Dicionário aninhado com acesso 'a.b.c', salvamento atômico e thread-safe."""
 
@@ -192,16 +214,23 @@ class Settings:
     # -- io
     def load(self) -> None:
         with self._lock:
-            raw = None
-            try:
-                raw = json.loads(self.path.read_text(encoding="utf-8"))
-                if isinstance(raw, dict):
-                    self.data = _merge(DEFAULTS, raw)
-            except FileNotFoundError:
-                pass
-            except (OSError, ValueError) as exc:
-                log.warning("settings.json inválido, usando padrões: %s", exc)
+            self._repaired: list[str] = []
+            raw, err = safeio.read_json(self.path)          # UTF-8 com/sem BOM, UTF-16
+            if err is None and not isinstance(raw, dict) and (raw is not None or self.path.exists()):
+                err = f"esperado um objeto JSON, veio {type(raw).__name__}"
+            if err is not None:
+                raw = None
+                log.warning("settings.json inválido, usando padrões: %s", err)
+                bak = safeio.backup_bad(self.path)          # nunca apaga calado: guarda o original ao lado
+                safeio.notice("file_repaired", self.path, bak)
+            if isinstance(raw, dict):
+                self.data = _merge(DEFAULTS, raw, self._repaired)
             self._sanitize()
+            if self._repaired and raw is not None:          # só os campos ruins voltaram ao padrão; guarda o original
+                log.warning("settings.json: campos inválidos voltaram ao padrão: %s", ", ".join(self._repaired[:20]))
+                bak = safeio.backup_bad(self.path)
+                safeio.notice("file_repaired", self.path, bak)
+            self._repaired = []
             dirty = False
             if isinstance(raw, dict):
                 rai = raw.get("ai") if isinstance(raw.get("ai"), dict) else {}
@@ -215,11 +244,16 @@ class Settings:
                 if "mymemory_first" not in self.data["migrations"]:
                     _mymemory_first(self.data["translation"])
                     dirty = True
+                if "user_disabled" not in self.data["migrations"]:
+                    _seed_user_disabled(self.data["translation"])
+                    dirty = True
                 if self.data["script"].get("enabled") and self.data["ai"].get("mode") != "off":
                     self.data["ai"]["mode"] = "off"          # modos exclusivos: script ligado = IA desligada
                     dirty = True
             if "mymemory_first" not in self.data["migrations"]:
                 self.data["migrations"].append("mymemory_first")   # instalação nova já nasce com o MyMemory em 1º
+            if "user_disabled" not in self.data["migrations"]:
+                self.data["migrations"].append("user_disabled")
             plain_found = False
             for p in SECRET_PATHS:                   # chave em texto puro (versões antigas) → cifra e apaga o texto puro
                 v = self.get(p)
@@ -300,20 +334,37 @@ class Settings:
             vault.forget(old)
         self.save(wipe=wipe or not plain)
 
+    def _num(self, sec: str, key: str, lo: float, hi: float, kind: str = "float", nd: Optional[int] = None) -> None:
+        """Um campo numérico: fora da faixa → limita; inválido → SÓ ele volta ao padrão (4.1 beta 2: antes um único
+        valor ruim apagava todas as configurações, inclusive as chaves cifradas)."""
+        s = self.data[sec]
+        dv = DEFAULTS[sec][key]
+        v = s.get(key, dv)
+        try:
+            if isinstance(v, bool):
+                raise TypeError
+            v = float(v)
+            if v != v or v in (float("inf"), float("-inf")):
+                raise ValueError
+        except (TypeError, ValueError):
+            if hasattr(self, "_repaired"):
+                self._repaired.append(f"{sec}.{key}")
+            v = float(dv)
+        v = _clamp(v, lo, hi)
+        s[key] = int(round(v)) if kind == "int" else (round(v, nd) if nd is not None else v)
+
     def _sanitize(self) -> None:
         d = self.data
-        for sec in ("script", "ocr_script"):     # seção corrompida (não é objeto) → padrões
-            if not isinstance(d.get(sec), dict):
-                d[sec] = copy.deepcopy(DEFAULTS[sec])
-        try:
-            d["capture"]["interval"] = round(_clamp(float(d["capture"].get("interval", 1.0)), 0.2, 5.0), 2)
-            f = d["filters"]
-            f["stable_ms"] = int(_clamp(f.get("stable_ms", 450), 0, 5000))
-            f["min_chars"] = int(_clamp(f.get("min_chars", 3), 1, 50))
-            f["min_confidence"] = int(_clamp(f.get("min_confidence", 35), 0, 95))
-            d["box"]["alpha"] = _clamp(float(d["box"].get("alpha", 0.95)), 0.2, 1.0)
-        except (TypeError, ValueError):
-            self.data = copy.deepcopy(DEFAULTS)
+        for sec, dv in DEFAULTS.items():         # seção corrompida (não é objeto) → só ela volta ao padrão
+            if isinstance(dv, dict) and not isinstance(d.get(sec), dict):
+                d[sec] = copy.deepcopy(dv)
+                if hasattr(self, "_repaired"):
+                    self._repaired.append(sec)
+        self._num("capture", "interval", 0.2, 5.0, nd=2)
+        self._num("filters", "stable_ms", 0, 5000, "int")
+        self._num("filters", "min_chars", 1, 50, "int")
+        self._num("filters", "min_confidence", 0, 95, "int")
+        self._num("box", "alpha", 0.2, 1.0)
         lang = self.data["ui"].get("language")
         if not (isinstance(lang, str) and (lang == "auto" or LANG_CODE_RE.fullmatch(lang))):
             self.data["ui"]["language"] = "auto"      # só 'auto' ou um código simples (a lista real fica no front-end)
@@ -329,7 +380,7 @@ class Settings:
             self.data["migrations"] = []
         self.data["migrations"] = [m for m in self.data["migrations"] if isinstance(m, str)]
         sc = self.data["script"]
-        sc["enabled"] = bool(sc.get("enabled", False))
+        sc["enabled"] = sc.get("enabled") is True or (isinstance(sc.get("enabled"), int) and sc.get("enabled") == 1)
         for k in ("path", "sha256"):
             if not isinstance(sc.get(k), str):
                 sc[k] = ""
@@ -350,7 +401,7 @@ class Settings:
         if not isinstance(self.data["translation"].get("autocheck"), bool):
             self.data["translation"]["autocheck"] = True
         tr = self.data["translation"]
-        for lst in ("order", "enabled"):
+        for lst in ("order", "enabled", "user_disabled"):
             v = tr.get(lst)
             tr[lst] = [e for e in v if isinstance(e, str) and e] if isinstance(v, list) else list(DEFAULTS["translation"][lst])
         if tr.get("mozhi_engine") not in ("duckduckgo", "yandex", "google"):
@@ -359,7 +410,7 @@ class Settings:
             tr["timeout"] = round(_clamp(float(tr.get("timeout", 8.0)), 2.0, 30.0), 1)
         except (TypeError, ValueError):
             tr["timeout"] = 8.0
-        hk = self.data.get("hotkeys", {})
+        hk = self.data["hotkeys"]
         for k, v in list(hk.items()):
             if isinstance(v, str):
                 hk[k] = to_accelerator(v)
@@ -420,7 +471,7 @@ def leftover_files(settings_path: Path) -> list[Path]:
             if f == settings_path or not f.is_file():
                 continue
             if f.name.startswith((stem + ".", name)) and f.suffix.lower() in (".tmp", ".bak", ".old", ".orig", ".swp") \
-                    or f.name in (name + "~",):
+                    or f.name in (name + "~",) or f.name.startswith(name + ".bad-"):
                 out.append(f)
     except OSError:
         pass
@@ -434,7 +485,8 @@ SECRET_PATHS = ("translation.mymemory_email", "translation.libre_key", "translat
                 "translation.youdao_secret", "translation.niutrans_key", "ai.gemini_key")
 MASK = "••••••••"
 _EDITABLE_SECTIONS = ("ui", "capture", "filters", "ocr", "translation", "ai", "box", "hotkeys", "script", "ocr_script")
-_LOCKED_PATHS = frozenset({"script.path", "script.sha256", "ocr_script.path", "ocr_script.sha256"})     # só pela confirmação do arquivo
+_LOCKED_PATHS = frozenset({"script.path", "script.sha256", "ocr_script.path", "ocr_script.sha256",
+                           "translation.user_disabled"})     # este só muda quando o usuário liga/desliga um tradutor     # só pela confirmação do arquivo
 
 
 def _leaf_paths(d: dict, prefix: str = "") -> list[str]:
@@ -467,6 +519,35 @@ def public_view(settings: "Settings") -> dict:
     return data
 
 
+def note_user_toggles(settings: "Settings", before: list, after: list) -> None:
+    """Lembra o que o USUÁRIO desligou (a verificação automática não religa) e esquece o que ele religou."""
+    ud = [e for e in (settings.get("translation.user_disabled") or []) if isinstance(e, str)]
+    after_set = set(e for e in after if isinstance(e, str))
+    for e in before:
+        if isinstance(e, str) and e not in after_set and e not in ud:
+            ud.append(e)
+    ud = [e for e in ud if e not in after_set]
+    settings.set("translation.user_disabled", ud, save=False)
+
+
+def set_engine_enabled(settings: "Settings", eid: str, on: bool) -> list[str]:
+    """Liga/desliga UM tradutor a partir do estado atual do servidor (sem lista velha da interface)."""
+    enabled = [e for e in (settings.get("translation.enabled") or []) if isinstance(e, str)]
+    order = [e for e in (settings.get("translation.order") or []) if isinstance(e, str)]
+    if on and eid not in enabled:
+        en = set(enabled) | {eid}
+        enabled = [e for e in order if e in en] + [e for e in enabled if e not in order]
+        if eid not in enabled:
+            enabled.append(eid)
+    elif not on:
+        enabled = [e for e in enabled if e != eid]
+    with settings._lock:
+        note_user_toggles(settings, settings.get("translation.enabled") or [], enabled)
+        settings.set("translation.enabled", enabled, save=False)
+        settings.save()
+    return enabled
+
+
 def apply_changes(settings: "Settings", changes: dict[str, Any]) -> list[str]:
     """Aplica {'a.b': valor}. Ignora caminhos desconhecidos e máscaras. Retorna os caminhos alterados."""
     changed = []
@@ -491,6 +572,8 @@ def apply_changes(settings: "Settings", changes: dict[str, Any]) -> list[str]:
             raise ValueError(f"{path}: esperado texto")
         if isinstance(ref, list) and not isinstance(value, list):
             raise ValueError(f"{path}: esperado lista")
+        if path == "translation.enabled":
+            note_user_toggles(settings, ref or [], value)
         settings.set(path, value, save=False)
         changed.append(path)
     # modos exclusivos: Script ↔ Tradutores/IA (ligar um desliga o outro)

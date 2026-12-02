@@ -5,14 +5,13 @@ Replace rules (fix recurring OCR errors) and keep-untranslated names glossary.
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import re
 import threading
 from pathlib import Path
 from typing import Optional
 
-from . import paths
+from . import paths, safeio
 
 log = logging.getLogger(__name__)
 
@@ -42,29 +41,44 @@ class Glossary:
 
     # ---------------------------------------------------------------- io
     def load(self) -> None:
-        try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))  # type: ignore[union-attr]
-            self.set_data(raw.get("rules", []), raw.get("keep", []), save=False)
-        except FileNotFoundError:
+        """4.1 beta 2: uma regra ruim não apaga mais o glossário inteiro — só ela é ignorada, e o arquivo original
+        fica guardado em glossary.json.bad-<data> antes de qualquer regravação."""
+        raw, err = safeio.read_json(self.path)  # type: ignore[arg-type]
+        if err is None and raw is None and not self.path.exists():   # type: ignore[union-attr]  # ainda não existe
             self._rebuild()
-        except (OSError, ValueError, AttributeError) as exc:
-            log.warning("glossary.json inválido: %s", exc)
+            return
+        if err is not None or not isinstance(raw, dict):
+            log.warning("glossary.json inválido: %s", err or type(raw).__name__)
+            safeio.notice("file_repaired", self.path, safeio.backup_bad(self.path))  # type: ignore[arg-type]
             self._rebuild()
+            return
+        rules = raw.get("rules", [])
+        keep = raw.get("keep", [])
+        rules = rules if isinstance(rules, list) else []
+        keep = keep if isinstance(keep, list) else []
+        dropped = self.set_data(rules, keep, save=False)
+        if dropped or not isinstance(raw.get("rules", []), list) or not isinstance(raw.get("keep", []), list):
+            log.warning("glossary.json: %d item(ns) inválido(s) ignorado(s)", dropped)
+            safeio.notice("file_repaired", self.path, safeio.backup_bad(self.path))  # type: ignore[arg-type]
 
     def save(self) -> None:
         if not self.path:
             return
         with self._lock:
             try:
-                self.path.write_text(json.dumps({"rules": self.rules, "keep": self.keep},
-                                                ensure_ascii=False, indent=2), encoding="utf-8")
+                safeio.atomic_write_json(self.path, {"rules": self.rules, "keep": self.keep})
             except OSError as exc:
                 log.error("não foi possível salvar glossário: %s", exc)
 
-    def set_data(self, rules: list[dict], keep: list[str], save: bool = True) -> None:
+    def set_data(self, rules: list[dict], keep: list[str], save: bool = True) -> int:
+        """Troca as regras e os termos protegidos. Devolve quantos itens inválidos foram ignorados."""
+        dropped = 0
         with self._lock:
             clean = []
             for r in rules:
+                if not isinstance(r, dict):
+                    dropped += 1
+                    continue
                 find = str(r.get("find", ""))
                 if not find:
                     continue
@@ -75,6 +89,9 @@ class Glossary:
             self.rules = clean
             seen, kept = set(), []
             for t in keep:
+                if not isinstance(t, (str, int, float)) or isinstance(t, bool):
+                    dropped += 1
+                    continue
                 t = str(t).strip()
                 if t and t.casefold() not in seen:
                     seen.add(t.casefold())
@@ -83,6 +100,7 @@ class Glossary:
             self._rebuild()
             if save:
                 self.save()
+        return dropped
 
     def _rebuild(self) -> None:
         comp = []
