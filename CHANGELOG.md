@@ -2,6 +2,38 @@
 
 Todas as mudanças das versões 4.x. Datas no formato AAAA-MM-DD.
 
+## 4.1.0-beta.3 — 2026-12-02 (pré-lançamento "4.1 beta 3")
+
+> Versão **em teste**. A versão estável (segura) continua sendo a **4.0.9**. Nada do que já existia mudou de jeito de usar:
+> Scripts, Scripts de OCR, fila de tradutores, IA, canal duplo, Box Mode e idiomas continuam iguais.
+
+- **OCR sem configuração no primeiro uso**:
+  - A detecção dos motores é **real** em todo lugar (aba OCR, barra de opções, escolha automática e pipeline): o Tesseract só
+    conta como instalado se a biblioteca **e** o executável existirem.
+  - A lista da aba OCR (e o seletor da barra de opções) mostra **primeiro os motores instalados**; os outros continuam na lista
+    com o selo "não instalado" e a dica de instalação.
+  - Se o motor do perfil não estiver utilizável (PC novo sem Tesseract, Tesseract desinstalado, perfil antigo), o perfil passa
+    **sozinho** para o primeiro motor que funciona e isso é **salvo** — a interface mostra o motor que realmente lê (aba OCR,
+    "Lendo com", barra de status). A escolha do usuário por um motor que funciona nunca é trocada, o script de OCR não é
+    tocado, e com o Tesseract instalado ele continua sendo o padrão. "Reverificar" e mudar o caminho do Tesseract também conferem.
+  - Clicar num motor não instalado mostra um aviso ("… não está instalado neste PC", indicando Opções › Atualizações) e o app
+    continua com o motor que lê. O pedido fica anotado: o gerenciador de componentes mostra o motor como "faltando" e, assim
+    que ele for instalado (ou ao abrir a aba OCR / Reverificar), o app passa a usar o motor pedido sozinho.
+  - A aba OCR confere de novo o que está instalado sempre que é aberta.
+- **Modo compacto lateral** (novo, estilo ShadowPlay): botão do **olho** ao lado do tamanho/tipo da fonte. A janela principal é
+  escondida (sem mudar de tamanho) e aparece um painel estreito, sempre no topo, encostado na borda direita da área de trabalho,
+  com o texto capturado (pequeno) e a tradução, um embaixo do outro (A e B empilhados no canal duplo). A **aba com a seta**
+  recolhe o painel até sobrar só a aba e abre de novo, com animação suave (sem animação com movimento reduzido). No topo:
+  Iniciar/Parar, trocar de lado e o olho para voltar ao normal (a janela volta no tamanho e lugar de antes; clicar no ícone da
+  bandeja também volta). Arrastar pelo topo muda a altura e encaixa na borda mais próxima. Lado, altura e "recolhido" ficam
+  salvos em `compact-state.json`. A captura continua rodando. No Windows o painel fica fora de prints/gravações como o Box Mode.
+- **Janela Ajuda/Sobre renovada**: título "Easy Game Translator" e versão centralizados no topo; imagem da Nina e botões de link
+  com **borda RGB animada** que muda de cor (estática com movimento reduzido); botões escuros com letras brancas em negrito na
+  fonte "Agency FB" quando existir no PC, com reservas seguras (Bahnschrift, Arial Narrow, Roboto Condensed, Segoe UI…).
+  Nenhuma fonte nova é embutida. Os botões quebram a linha em idiomas com textos longos em vez de sair da janela.
+- Textos novos traduzidos nos 20 idiomas. Testes novos: `tests/test_beta3_ocr_default.py` (backend), `npm run test:compact`
+  (geometria do painel) e `scripts/e2e/beta3.cjs` (E2E com screenshots).
+
 ## 4.1.0-beta.2 — 2026-12-02 (pré-lançamento "4.1 beta 2")
 
 > Versão **em teste**, só com correções (nenhuma função nova, nada mudou no jeito de usar). A versão estável (segura)

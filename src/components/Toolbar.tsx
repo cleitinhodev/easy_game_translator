@@ -4,7 +4,7 @@ import ninaIcon from '@/assets/nina.png'
 import { bboxSize } from '@/lib/format'
 import type { Channel } from '@/lib/types'
 import { useStore, useT } from '@/store'
-import { IGear, ISave, ITrash, IX, IHelp } from './icons'
+import { IGear, ISave, ITrash, IX, IHelp, IEye } from './icons'
 import { PNG, PngIcon } from './icons'
 import { FontPicker } from './FontPicker'
 import { Button, Chip, IconButton, Segmented, Select, Slider, Switch, Tip } from './ui'
@@ -134,9 +134,9 @@ export function Toolbar() {
         <label className="opt-group">
           <span className="opt-label">{t('main.ocr')}</span>
           <span className="opt-ctl">
-          <Select width={132} label={t('main.ocr')} value={ocrScriptOn ? 'script' : profile.ocr_engine} onChange={(v) => s.patchProfile({ ocr_engine: v })}
+          <Select width={132} label={t('main.ocr')} value={ocrScriptOn ? 'script' : profile.ocr_engine} onChange={(v) => { const e = ocr.find((o) => o.id === v); if (e && !e.available) s.toast('warn', t('ocr.pick_not_installed', { name: e.name, where: `${t('main.settings')} › ${t('tab.updates')}` }), 4200); s.patchProfile({ ocr_engine: v }) }}
             icon={<span className={`dot-s ${(ocrScriptOn ? ocrScriptReady : ocrStatus?.available) ? 'ok' : 'err'}`} />}
-            options={[...ocr.map((o) => ({ value: o.id, label: o.name, sub: o.available ? t('ocr.installed_short') : t('ocr.not_installed_short') })),
+            options={[...[...ocr].sort((a, b) => Number(b.available) - Number(a.available)).map((o) => ({ value: o.id, label: o.name, sub: o.available ? t('ocr.installed_short') : t('ocr.not_installed_short') })),
               ...(ocrScriptOn || ocrScriptReady ? [{ value: 'script', label: t('ocs.engine'), sub: s.ocrScript?.name || '' }] : [])]} />
         </span>
         </label>
@@ -158,6 +158,7 @@ export function Toolbar() {
           <span className="opt-ctl">
           <Slider width={92} min={10} max={48} step={1} value={profile.font_size} label={t('main.font')} format={(v) => `${v}`} onChange={(v) => document.documentElement.style.setProperty('--fs', `${v}px`)} onCommit={(v) => s.patchProfile({ font_size: v })} />
           <FontPicker width={58} compact align="right" />
+          {window.egt?.compact && <IconButton label={t('compact.enter')} className="compact-btn" data-testid="compact-enter" onClick={() => window.egt?.compact.enter()}><IEye size={17} /></IconButton>}
         </span>
         </label>
         <span className="grow" />

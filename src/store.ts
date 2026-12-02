@@ -145,7 +145,11 @@ export const useStore = create<State>((set, get) => {
         set((s) => ({ compJobs: { ...s.compJobs, [j.id]: j } }))
         break
       }
-      case 'component_changed': set((s) => ({ compTick: s.compTick + 1 })); break
+      case 'component_changed':
+        set((s) => ({ compTick: s.compTick + 1 }))
+        // componente instalado/removido: reconfere os motores de OCR (e passa para o motor pedido se ele passou a ler)
+        api.get<OcrEngine[]>('/api/ocr/engines').then((r) => set({ ocr: r })).catch(() => {})
+        break
       case 'log': set((s) => ({ logs: [...s.logs.slice(-199), m.line || ''] })); break
       default: break
     }
@@ -176,7 +180,7 @@ export const useStore = create<State>((set, get) => {
       if (window.egt) cfg = await window.egt.getConfig()
       else {
         const q = new URLSearchParams(location.search)   // modo navegador (testes/dev sem Electron)
-        cfg = { port: Number(q.get('port')), token: q.get('token') || '', platform: 'linux', version: '4.1.0-beta.2', isDev: true, material: 'none', appOrigin: '', e2e: false, userData: '' }
+        cfg = { port: Number(q.get('port')), token: q.get('token') || '', platform: 'linux', version: '4.1.0-beta.3', isDev: true, material: 'none', appOrigin: '', e2e: false, userData: '' }
       }
       configureApi(cfg.port, cfg.token)
       set({ appVersion: cfg.version || '' })

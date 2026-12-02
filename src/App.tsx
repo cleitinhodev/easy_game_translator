@@ -16,6 +16,7 @@ import { useStore, useT } from './store'
 import { applyFont } from './lib/fonts'
 import { isRtl } from './lib/i18n'
 import { BoxView } from './views/BoxView'
+import { CompactView } from './views/CompactView'
 import { FlashView, SelectView } from './views/SelectView'
 
 let introShown = false
@@ -150,9 +151,27 @@ function BoxApp() {
   return <MotionConfig reducedMotion={motionMode}><BoxView /></MotionConfig>
 }
 
+/** 4.1 beta 3: janela do modo compacto lateral (painel estreito na borda da tela). */
+function CompactApp() {
+  const init = useStore((s) => s.init)
+  const settings = useStore((s) => s.settings)
+  const lang = useStore((s) => s.lang)
+  const ff = useStore((s) => s.profile?.font_family)
+  useEffect(() => { init() }, [init])
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
+  useEffect(() => { applyFont(ff) }, [ff])
+  useEffect(() => {
+    const m = settings?.ui.reduce_motion ?? 'system'
+    document.documentElement.dataset.motion = m === 'on' ? 'reduce' : m === 'off' ? 'full' : 'auto'
+  }, [settings?.ui.reduce_motion])
+  const motionMode = settings?.ui.reduce_motion === 'on' ? 'always' : settings?.ui.reduce_motion === 'off' ? 'never' : 'user'
+  return <MotionConfig reducedMotion={motionMode}><CompactView /></MotionConfig>
+}
+
 export default function App() {
   const route = location.hash.replace(/^#/, '').split('?')[0]
   if (route === '/box') return <BoxApp />
+  if (route === '/compact') return <CompactApp />
   if (route === '/select') return <SelectView />
   if (route === '/flash') return <FlashView />
   return <MainApp />

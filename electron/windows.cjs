@@ -105,6 +105,24 @@ function createBoxWindow({ url, appOrigin, geometry, exclude, onClosed }) {
   return win
 }
 
+/** 4.1 beta 3 — modo compacto lateral: janela sem moldura, transparente (a aba recolhida não cobre o jogo) e sempre no topo.
+ *  A janela principal só é escondida enquanto isso: ao sair, ela volta exatamente onde estava. */
+function createCompactWindow({ url, appOrigin, bounds, exclude, onClosed }) {
+  const win = new BrowserWindow({
+    ...bounds, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, fullscreenable: false,
+    minimizable: true, alwaysOnTop: true, skipTaskbar: false, show: false, title: 'Easy Game Translator', icon: ICON,
+    backgroundColor: '#00000000', webPreferences: webPrefs({ backgroundThrottling: false }),
+  })
+  win.setAlwaysOnTop(true, 'screen-saver')          // fica por cima de jogos em tela cheia sem borda, como a caixa
+  win.setContentProtection(!!exclude)               // Windows: o painel some das capturas (o OCR não lê a si mesmo)
+  win.setMenuBarVisibility(false)
+  lockNavigation(win, appOrigin)
+  win.once('ready-to-show', () => win.show())
+  win.on('closed', () => onClosed && onClosed())
+  win.loadURL(url)
+  return win
+}
+
 /** Uma janela transparente por monitor; devolve {wins, done(): fecha todas}. */
 function createSelectors({ baseUrl, appOrigin, channel, lang }) {
   const wins = []
@@ -149,4 +167,4 @@ function flashRegion({ baseUrl, appOrigin, rectDip, label }) {
   return win
 }
 
-module.exports = { createMainWindow, createBoxWindow, createSelectors, flashRegion, parseGeometry, resolveMaterial, visibleBounds }
+module.exports = { createCompactWindow, createMainWindow, createBoxWindow, createSelectors, flashRegion, parseGeometry, resolveMaterial, visibleBounds }

@@ -12,14 +12,15 @@ Funciona **offline** depois de instalado (OCR local, cache de traduções e moto
 > A anterior, [4.0.6](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.6), continua disponível (branch `stable-4.0.6`).
 > Veja a [política de versão estável](#versão-estável-versão-segura).
 >
-> 🧪 **Em teste: [4.1 beta 2](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)** (pré-lançamento, `v4.1.0-beta.2`) — traz os [Scripts de OCR](#scripts-de-ocr-41-beta)
-> e as correções de robustez do teste de QA (o app abre mesmo com arquivos de configuração danificados, entre outras).
+> 🧪 **Em teste: [4.1 beta 3](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)** (pré-lançamento, `v4.1.0-beta.3`) — traz o
+> [modo compacto lateral](#modo-compacto-lateral-41-beta-3), o OCR que **se configura sozinho** no primeiro uso, a janela
+> Ajuda/Sobre renovada, os [Scripts de OCR](#scripts-de-ocr-41-beta) e as correções de robustez da beta 2.
 > Use se quiser experimentar; para o dia a dia, fique na **4.0.9** (estável).
 >
 > 📖 **Tutorial online com imagens:** <https://cleitinhodev.github.io/homepage/projects/easy-game-translator-tutorial/>
 
 **Índice:** [O que é](#o-que-é) · [Download](#download-e-instalação) · [Iniciantes: Windows](#windows) · [Iniciantes: Linux](#linux) ·
-[Primeiro uso](#primeiro-uso) · [Tradutores](#tradutores) · [IA](#ia-opcional) · [Scripts](#scripts) · [Scripts de OCR (beta)](#scripts-de-ocr-41-beta) ·
+[Primeiro uso](#primeiro-uso) · [Tradutores](#tradutores) · [IA](#ia-opcional) · [Scripts](#scripts) · [Scripts de OCR (beta)](#scripts-de-ocr-41-beta) · [Modo compacto (beta)](#modo-compacto-lateral-41-beta-3) ·
 [Segurança e privacidade](#segurança-e-privacidade) · [Versão estável](#versão-estável-versão-segura) ·
 [Perguntas frequentes](#perguntas-frequentes) · [Compilar](#compilar-a-partir-do-código) · [Licença](#licença) · [English](#english-summary)
 
@@ -36,12 +37,16 @@ RPGs antigos, chats de jogos online etc. Não mexe nos arquivos do jogo e não i
 ## Recursos
 
 - **Vários motores de OCR**: RapidOCR (embutido, já funciona sem instalar nada), Tesseract, EasyOCR; Paddle/WinOCR experimentais.
+  Na 4.1 beta 3 o app confere quais estão **instalados de verdade**, mostra esses primeiro e, se o escolhido não estiver
+  instalado, passa sozinho para um que funcione (no primeiro uso não precisa configurar nada).
   Pré-processamento (escala, cinza, inversão automática, contraste, limiar, nitidez), detecção de mudança e estabilização do texto.
 - **14 tradutores** (grátis sem chave, com chave grátis, servidor próprio e offline) em ordem de prioridade, cada um com cartão
   próprio, **teste ao vivo** e aviso de privacidade; **cache SQLite** e modo **somente cache/offline** (veja [Tradutores](#tradutores)).
 - **Box Mode**: janela transparente, sempre no topo, arrastável/redimensionável, fonte automática, click-through opcional e
   excluída de prints/gravações (para o OCR não ler a própria tradução).
 - **Canal duplo**: duas regiões ao mesmo tempo (ex.: chat + legenda).
+- **Modo compacto lateral** (em teste na 4.1 beta 3): o botão do **olho** transforma o app num painel estreito na borda da
+  tela, com só o texto capturado e a tradução; a aba com a seta recolhe e abre o painel — veja [Modo compacto](#modo-compacto-lateral-41-beta-3).
 - **Perfis por jogo**, **glossário/substituições**, histórico (exportar TXT/CSV/JSON), atalhos globais configuráveis.
 - **IA opcional** (desligada por padrão): **Gemini** ou **Ollama** local — só a escolhida entra na tradução.
 - **Scripts** (novo na 4.0.9): use o **seu próprio script de tradução** (Python, Node.js, PowerShell, .bat, .sh, .exe…) no
@@ -398,9 +403,30 @@ saidas = [texto.upper() for texto in pedido["inputs"]]  # troque pela sua tradu�
 print(json.dumps({"outputs": saidas}, ensure_ascii=False))
 ```
 
+## Modo compacto lateral (4.1 beta 3)
+
+> 🧪 **Em teste na [4.1 beta 3](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)** (pré-lançamento).
+> A versão estável continua sendo a **[4.0.9](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.9)**, que não tem esta função.
+
+Para quem quer deixar o programa aberto, mas **discreto**, encostado na borda da tela (como o menu do ShadowPlay da NVIDIA):
+
+1. Na tela principal, clique no **olho** 👁 ao lado do tamanho e do tipo da fonte.
+2. A janela vira um **painel estreito na borda direita da tela**, sempre por cima do jogo, mostrando só o **texto capturado**
+   (pequeno, em cima) e a **tradução** (embaixo). No **canal duplo** os canais A e B aparecem um embaixo do outro.
+3. A **aba com a seta** na lateral **recolhe** o painel (fica só a aba, pequena, na borda) e **abre** de novo quando você quiser
+   ver uma tradução.
+4. No topo do painel: **Iniciar/Parar**, **trocar de lado** (direita ↔ esquerda) e o **olho**, que **volta ao modo normal** — a
+   janela principal volta exatamente no tamanho e lugar de antes. Dá também para arrastar o painel pelo topo para mudar a altura
+   (ele encaixa sozinho na borda mais próxima).
+
+A captura e a tradução **continuam rodando** no modo compacto (aberto ou recolhido). O app lembra o lado, a altura e se o painel
+estava recolhido. Com **movimento reduzido** (Opções › Geral) o painel abre e fecha sem animação. No Windows, o painel some dos
+prints/gravações (o OCR não lê a si mesmo), como o Box Mode. No Linux, o fundo transparente da aba precisa de um compositor
+(o padrão em GNOME, KDE, Cinnamon, XFCE recentes).
+
 ## Scripts de OCR (4.1 beta)
 
-> 🧪 **Em teste na [4.1 beta 2](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)** (pré-lançamento). A versão estável continua sendo a
+> 🧪 **Em teste na [4.1 beta 3](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)** (pré-lançamento, desde a 4.1 beta). A versão estável continua sendo a
 > **[4.0.9](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.9)**, que não tem esta função.
 
 Em **Opções › OCR › Quem lê o texto da tela** escolha **Meu script** para usar **o seu próprio programa de OCR** no lugar dos
@@ -531,7 +557,8 @@ Vale para Windows e Linux. Para um passo a passo com imagens, veja o [tutorial o
 2. **Abra o jogo** de preferência em **janela** ou **janela sem borda** (*borderless*) — em tela cheia exclusiva nenhuma janela
    aparece por cima.
 3. Clique em **Selecionar região** e arraste um retângulo sobre onde aparece o texto (legenda, diálogo, chat). Dá para trocar depois.
-4. Escolha o **Alfabeto** (a escrita/idioma **do jogo**, ex.: `abc(EN)`), o **OCR** (deixe **RapidOCR**, já vem junto) e
+4. Escolha o **Alfabeto** (a escrita/idioma **do jogo**, ex.: `abc(EN)`), o **OCR** (deixe o que já vem escolhido: o app
+   usa sozinho um motor instalado — no PC novo é o **RapidOCR**, que já vem junto) e
    **Traduzir para** (o idioma em que **você** quer ler).
 5. Clique em **Iniciar** (ou `Ctrl+Alt+S`). A tradução aparece em tempo real no painel **Tradução**; `Ctrl+Alt+T` traduz na hora.
 6. Opcional: **Box Mode** (`Ctrl+Alt+B`) para ver a tradução por cima do jogo; **Canal duplo** para duas regiões ao mesmo tempo
@@ -651,7 +678,8 @@ onde voltar:
 |---|---|---|
 | [`stable-4.0.9`](https://github.com/cleitinhodev/easy_game_translator/tree/stable-4.0.9) | [4.0.9](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.9) | ✅ **versão segura atual** (recomendada) |
 | [`stable-4.0.6`](https://github.com/cleitinhodev/easy_game_translator/tree/stable-4.0.6) | [4.0.6](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.6) | versão segura anterior |
-| [`4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.2) (tag [`v4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)) | 4.1 beta 2 | 🧪 **pré-lançamento em teste** (Scripts de OCR + correções do teste de QA) — não é versão segura |
+| [`4.1.0-beta.3`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.3) (tag [`v4.1.0-beta.3`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)) | 4.1 beta 3 | 🧪 **pré-lançamento em teste** (modo compacto lateral, OCR sem configuração, janela Ajuda nova) — não é versão segura |
+| [`4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.2) (tag [`v4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)) | 4.1 beta 2 | pré-lançamento anterior (Scripts de OCR + correções do teste de QA) |
 | [`4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.1) (tag [`v4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.1)) | 4.1 beta | pré-lançamento anterior (guardado como estava) |
 | `main` | em desenvolvimento | acompanha a versão em teste mais recente; as próximas podem trazer mudanças e testes novos |
 
@@ -740,7 +768,12 @@ an optional component manager, **20 UI languages** (including Arabic RTL) and 14
   machine-bound AES-GCM fallback) and can be wiped with *Options › AI › Remove key*. Monitor your own Gemini token usage at
   <https://aistudio.google.com>.
 - **Branches**: `stable-x.y.z` = approved safe versions; `x.y.z` / `x.y.z-beta.n` = one branch per published version
-  (e.g. `4.1.0-beta.2`); `main` = latest version in development/testing. Current pre-release: [4.1 beta 2](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2).
+  (e.g. `4.1.0-beta.3`); `main` = latest version in development/testing. Current pre-release: [4.1 beta 3](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3).
+- **4.1 beta 3 (pre-release)**: *compact side mode* — the eye button next to the font controls turns the app into a narrow,
+  always-on-top panel docked to the screen edge (captured text + translation, stacked; A/B stacked in dual channel); the arrow
+  tab collapses/expands it (ShadowPlay-style) and the eye button returns to the normal window. OCR needs no setup on first use:
+  engines are detected for real (Tesseract = library + executable), installed ones are listed first, and if the chosen engine
+  is not installed the profile switches to the first one that works. Refreshed Help/About window.
 - **OCR Scripts (4.1 beta, pre-release — stable is still 4.0.9)**: *Options › OCR › Who reads the screen text → My script* runs
   your own OCR program instead of the built-in engines (only one is active; translation is unaffected). It receives
   `{"version":1,"kind":"ocr","mode":"single|dual","images":[{"channel","path" (preprocessed PNG),"raw_path" (original PNG),...}],...}`

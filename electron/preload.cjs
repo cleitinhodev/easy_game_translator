@@ -40,6 +40,14 @@ contextBridge.exposeInMainWorld('egt', {
     setBounds: (b) => ipcRenderer.send('box:set-bounds', b),
     onState: (cb) => on('box:state', cb),
   },
+  compact: {        // 4.1 beta 3: modo compacto lateral
+    enter: () => ipcRenderer.invoke('compact:enter'),
+    exit: () => ipcRenderer.invoke('compact:exit'),
+    getState: () => ipcRenderer.invoke('compact:state'),
+    setCollapsed: (v, ms) => ipcRenderer.invoke('compact:collapse', !!v, Number(ms) || 0),
+    swapSide: () => ipcRenderer.invoke('compact:swap-side'),
+    onState: (cb) => on('compact:state', cb),
+  },
   hotkeys: {
     apply: (map) => ipcRenderer.invoke('hotkeys:apply', map),
   },

@@ -80,20 +80,50 @@ class AppController:
         self.net = "unknown"            # online | offline | cache | unknown
         self._net_checked = 0.0
         self._started = time.time()
+        # 4.1 beta 3: motor que o usuário pediu mas não está instalado (só na memória). O perfil fica com um que lê; o
+        # gerenciador de componentes mostra o pedido como "faltando" e, ao instalar, o app passa para ele sozinho.
+        self.ocr_wanted: Optional[str] = None
         self.profile: Profile = (self.profiles.load_last() or Profile())
         self.profile.interval = float(self.settings.get("capture.interval", self.profile.interval))
         self._pick_default_engine()
         self.sync()
 
     def _pick_default_engine(self) -> None:
-        """Se o motor do perfil não está utilizável (ex.: sem Tesseract), usa o primeiro disponível."""
+        """Compatibilidade: ver ensure_usable_engine()."""
+        self.ensure_usable_engine()
+
+    def ensure_usable_engine(self, persist: bool = True) -> bool:
+        """4.1 beta 3 — OCR sem configuração no primeiro uso: se o motor do perfil não está utilizável de verdade
+        (instalação nova sem Tesseract, Tesseract desinstalado…), o perfil passa para o primeiro motor utilizável e
+        isso é salvo, para a interface mostrar o motor que realmente lê. A escolha do usuário por um motor utilizável
+        nunca é trocada, e o script de OCR (ocr_script.enabled) não é tocado. Devolve True se trocou."""
         try:
+            wanted = getattr(self, "ocr_wanted", None)
+            if wanted and self.ocr.usable(wanted):          # o motor pedido foi instalado: passa a usar ele
+                self.ocr_wanted = None
+                if wanted != self.profile.ocr_engine:
+                    self.profile.ocr_engine = wanted
+                    if persist and hasattr(self, "pipeline"):
+                        self.sync()
+                        self.schedule_session_save()
+                    return True
+            if self.ocr.usable(self.profile.ocr_engine):
+                return False
             alt = self.ocr.first_usable(self.profile.ocr_engine)
-        except Exception:
-            return
-        if alt and alt != self.profile.ocr_engine:
-            log.info("OCR '%s' indisponível; padrão agora é '%s'", self.profile.ocr_engine, alt)
-            self.profile.ocr_engine = alt
+        except Exception:  # noqa: BLE001
+            return False
+        if not alt or alt == self.profile.ocr_engine:
+            return False                       # nenhum motor instalado: mantém a escolha (a aba OCR mostra como instalar)
+        log.info("OCR '%s' indisponível; padrão agora é '%s'", self.profile.ocr_engine, alt)
+        self.profile.ocr_engine = alt
+        if persist and hasattr(self, "pipeline"):
+            self.sync()
+            self.schedule_session_save()
+        return True
+
+    def ocr_status(self) -> list[dict]:
+        """Motores de OCR com detecção real (instalados primeiro) para a aba OCR e a barra de opções."""
+        return self.ocr.status()
 
     # ------------------------------------------------------------ OCR (embutido ou script)
     def ocr_provider(self, engine_id: str):
@@ -131,6 +161,7 @@ class AppController:
 
     def apply_profile(self, profile: Profile) -> None:
         self.profile = profile
+        self.ocr_wanted = None
         self._pick_default_engine()
         self.settings.set("capture.interval", profile.interval, save=False)
         self.sync()
@@ -215,6 +246,13 @@ class AppController:
                     continue
                 if v not in ocr_mod.BACKENDS:
                     raise ValueError("motor de OCR desconhecido")
+                if not self.ocr.usable(v):         # 4.1 beta 3: motor não instalado não fica selecionado
+                    # mantém o motor atual se ele lê; senão o primeiro utilizável; sem nenhum instalado, aceita a escolha
+                    alt = p.ocr_engine if self.ocr.usable(p.ocr_engine) else self.ocr.first_usable(v)
+                    self.ocr_wanted = v if alt else None
+                    v = alt or v
+                else:
+                    self.ocr_wanted = None
                 p.ocr_engine = v
                 if self.ocr_script.active():      # modos exclusivos: escolher um motor embutido desliga o script de OCR
                     self.settings.set("ocr_script.enabled", False)
@@ -261,7 +299,7 @@ class AppController:
             hint = ALPHABETS[p.alphabet].hint
         except KeyError:
             hint = "en"
-        return {"ocr_engine": p.ocr_engine, "alphabet": p.alphabet, "src_lang": hint, "tgt": p.target,
+        return {"ocr_engine": self.ocr_wanted or p.ocr_engine, "alphabet": p.alphabet, "src_lang": hint, "tgt": p.target,
                 "translation_enabled": list(s.get("translation.enabled", []) or []),
                 "ai_enabled": s.get("ai.mode", "off") != "off", "ai_provider": s.get("ai.mode", "off"),
                 "gemini_key": bool(s.gemini_key()), "ollama_model": s.get("ai.ollama_model", "")}
@@ -607,7 +645,7 @@ class AppController:
             "profiles": self.profiles.list(),
             "settings": public_view(self.settings),
             "running": bool(self.pipeline.running),
-            "ocr": ocr_mod.status(),
+            "ocr": self.ocr_status(),
             "alphabets": [{"key": a.key, "title": a.title, "tesseract": a.tesseract, "cjk": a.cjk}
                           for a in ALPHABETS.values()],
             "languages": [{"code": c, "name": n} for c, n in TARGET_LANGUAGES],

@@ -9,6 +9,7 @@ const {
 const { Backend } = require('./backend.cjs')
 const W = require('./windows.cjs')
 const CV = require('./components.cjs')
+const CG = require('./compact.cjs')
 const { makeT, readJson, writeJson, resolveLang, systemLanguages } = require('./util.cjs')
 
 const ROOT = path.join(__dirname, '..')
@@ -34,6 +35,7 @@ if (!gotLock) { app.quit(); process.exit(0) }
 let backend
 let mainWin = null
 let boxWin = null
+let compactWin = null          // 4.1 beta 3: modo compacto lateral
 let tray = null
 let selecting = null          // {resolve, selectors, channel}
 let quitting = false
@@ -59,6 +61,7 @@ async function api(pathname, init) {
 }
 
 function showMain() {
+  if (compactWin && !compactWin.isDestroyed()) { exitCompact(); return }     // bandeja/segunda instância: volta ao modo normal
   if (!mainWin || mainWin.isDestroyed()) return
   if (mainWin.isMinimized()) mainWin.restore()
   mainWin.show(); mainWin.focus()
@@ -138,6 +141,95 @@ function setClickThrough(v) {
   broadcastBox()
 }
 function broadcastBox() { sendAll('box:state', { open: appState.boxOpen, clickThrough: appState.clickThrough }) }
+
+// ------------------------------------------------------------------ modo compacto lateral (4.1 beta 3)
+// A janela principal é escondida (sem mexer no tamanho/posição dela) e um painel estreito aparece encostado na borda da
+// tela, com o texto capturado e a tradução. A seta da aba recolhe/expande o painel. A captura continua rodando no backend.
+const compact = { ...CG.normalizeState(readJson('compact-state.json', null)), busyUntil: 0, timer: null }
+function saveCompactState() {
+  writeJson('compact-state.json', { side: compact.side, yFrac: compact.yFrac, collapsed: compact.collapsed, displayId: compact.displayId })
+}
+function compactDisplay() {
+  const all = screen.getAllDisplays()
+  return all.find((d) => d.id === compact.displayId) || screen.getPrimaryDisplay()
+}
+function compactState() {
+  return { active: !!(compactWin && !compactWin.isDestroyed()), side: compact.side, collapsed: compact.collapsed,
+    height: CG.compactBounds(compactDisplay().workArea, { ...compact, collapsed: false }).height }
+}
+function broadcastCompact() { sendAll('compact:state', compactState()) }
+/** Move/redimensiona o painel sem que o "arrastar para encaixar" reaja ao próprio movimento. */
+function placeCompact() {
+  if (!compactWin || compactWin.isDestroyed()) return
+  compact.busyUntil = Date.now() + 450
+  compactWin.setBounds(CG.compactBounds(compactDisplay().workArea, compact))
+}
+async function enterCompact() {
+  if (compactWin && !compactWin.isDestroyed()) { compactWin.show(); return compactState() }
+  if (mainWin && !mainWin.isDestroyed()) compact.displayId = screen.getDisplayMatching(mainWin.getBounds()).id
+  const set = (await api('/api/settings')) || settings
+  compact.collapsed = false                       // ao entrar, o painel sempre aparece aberto
+  compact.busyUntil = Date.now() + 800
+  compactWin = W.createCompactWindow({
+    url: APP_URL + '#/compact', appOrigin: APP_ORIGIN, bounds: CG.compactBounds(compactDisplay().workArea, compact),
+    exclude: set.box?.exclude_from_capture !== false,
+    onClosed: () => {
+      compactWin = null
+      clearTimeout(compact.timer)
+      broadcastCompact()
+      if (!quitting && mainWin && !mainWin.isDestroyed() && !mainWin.isVisible()) { mainWin.show(); mainWin.focus() }
+    },
+  })
+  // arrastar pelo topo do painel: ao soltar, encaixa na borda mais próxima (direita/esquerda) e guarda a altura
+  let snapT
+  compactWin.on('move', () => {
+    if (Date.now() < compact.busyUntil) return
+    clearTimeout(snapT)
+    snapT = setTimeout(() => {
+      if (!compactWin || compactWin.isDestroyed() || Date.now() < compact.busyUntil) return
+      const b = compactWin.getBounds()
+      const d = screen.getDisplayMatching(b)
+      const snap = CG.snapFromBounds(d.workArea, b)
+      const sideChanged = snap.side !== compact.side
+      Object.assign(compact, snap, { displayId: d.id })
+      placeCompact(); saveCompactState()
+      if (sideChanged) broadcastCompact()
+    }, 380)
+  })
+  if (mainWin && !mainWin.isDestroyed()) mainWin.hide()
+  saveCompactState(); broadcastCompact(); refreshTray()
+  return compactState()
+}
+function exitCompact() {
+  const had = !!(compactWin && !compactWin.isDestroyed())
+  if (had) compactWin.close()                     // onClosed mostra a janela principal de volta, no tamanho de antes
+  else if (mainWin && !mainWin.isDestroyed()) { mainWin.show(); mainWin.focus() }
+  refreshTray()
+  return compactState()
+}
+/** Recolher: o renderer anima o painel para fora e só depois a janela encolhe até a aba (nada pula na tela).
+ *  Expandir: a janela cresce primeiro (painel ainda fora) e depois o renderer anima o painel para dentro. */
+function setCompactCollapsed(v, ms) {
+  if (!compactWin || compactWin.isDestroyed()) return compactState()
+  const want = !!v
+  const anim = CG.animMs(ms)
+  clearTimeout(compact.timer)
+  compact.collapsed = want
+  saveCompactState()
+  if (want) {
+    broadcastCompact()
+    compact.timer = setTimeout(placeCompact, anim + 30)
+  } else {
+    placeCompact()
+    compact.timer = setTimeout(broadcastCompact, 40)
+  }
+  return compactState()
+}
+function swapCompactSide() {
+  compact.side = compact.side === 'left' ? 'right' : 'left'
+  placeCompact(); saveCompactState(); broadcastCompact()
+  return compactState()
+}
 
 // ------------------------------------------------------------------ seleção de região
 function dipToPhysical(win, d, rect) {
@@ -291,6 +383,12 @@ function registerIpc() {
     boxWin.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.max(minW, Math.round(b.width)), height: Math.max(minH, Math.round(b.height)) })
   })
 
+  handle('compact:enter', () => enterCompact())
+  handle('compact:exit', () => exitCompact())
+  handle('compact:state', () => compactState())
+  handle('compact:collapse', (_e, v, ms) => setCompactCollapsed(v, ms))
+  handle('compact:swap-side', () => swapCompactSide())
+
   handle('hotkeys:apply', (_e, map) => applyHotkeys(map))
   listen('app:state', (_e, s) => { Object.assign(appState, { running: !!s.running, dual: !!s.dual }); refreshTray() })
   listen('app:quit', () => app.quit())
@@ -377,7 +475,7 @@ app.whenReady().then(async () => {
   const hk = settings.hotkeys
   if (hk && !IS_E2E) applyHotkeys(hk)
   if (!IS_E2E) { const prof = await api('/api/profile'); if (prof && prof.box_open) openBox() }
-  if (IS_E2E && require('node:fs').existsSync(process.env.EGT_E2E)) require(process.env.EGT_E2E)({ app, getMain: () => mainWin, getBox: () => boxWin, openBox, selectRegion, backend })
+  if (IS_E2E && require('node:fs').existsSync(process.env.EGT_E2E)) require(process.env.EGT_E2E)({ app, getMain: () => mainWin, getBox: () => boxWin, getCompact: () => compactWin, openBox, selectRegion, backend })
 })
 
 app.on('before-quit', (e) => {

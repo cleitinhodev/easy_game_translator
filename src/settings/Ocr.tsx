@@ -40,7 +40,8 @@ export function OcrTab() {
     try { const r = await api.get<typeof ocr>('/api/ocr/engines'); useStore.setState({ ocr: r }) } finally { setTimeout(() => setScanning(false), 400) }
   }
   const detect = async () => setTess(await api.get<TessInfo>('/api/ocr/tesseract'))
-  useEffect(() => { detect() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // ao abrir a aba sempre confere de verdade o que está instalado (também passa para o motor pedido se ele foi instalado)
+  useEffect(() => { detect(); rescan().catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const test = async (id: string) => {
     setTests((x) => ({ ...x, [id]: 'busy' }))
@@ -53,6 +54,14 @@ export function OcrTab() {
     try { setPrev(await api.post('/api/capture/preview', { processed: true, read: true, max_width: 640 })) } catch (e: any) { setPrev({ image: '', processed: '', error: e.message === 'no_region' ? t('no_region') : e.message }) }
   }
   const pre = profile.preprocess
+  // 4.1 beta 3: instalados de verdade primeiro (o backend já manda nessa ordem; aqui só garante, sem mudar o resto)
+  const engines = [...ocr].sort((a, b) => Number(b.available) - Number(a.available))
+  const toast = useStore((s) => s.toast)
+  const pick = (e: { id: string; name: string; available: boolean }) => {
+    // não instalado: o backend mantém o motor que lê e anota o pedido (o gerenciador de componentes mostra como "faltando")
+    if (!e.available) toast('warn', t('ocr.pick_not_installed', { name: e.name, where: `${t('main.settings')} › ${t('tab.updates')}` }), 4200)
+    patchProfile({ ocr_engine: e.id })
+  }
 
   return (
     <div className="s-page" data-testid="ocr-page">
@@ -60,13 +69,14 @@ export function OcrTab() {
       {view === 'script' && <OcrScriptPanel />}
       {view === 'builtin' && <>
       <Section title={t('ocr.engine')} desc={t('ocr.engine_tip')} right={<Button size="sm" icon={<motion.span animate={{ rotate: scanning ? 360 : 0 }} transition={{ duration: 0.6 }} style={{ display: 'flex' }}><IRefresh size={15} /></motion.span>} onClick={rescan}>{t('ocr.rescan')}</Button>}>
+        <p className="muted small" data-testid="ocr-installed-first">{t('ocr.installed_first')}</p>
         <div className="engine-list" role="radiogroup" aria-label={t('ocr.engine')}>
-          {ocr.map((e) => {
+          {engines.map((e) => {
             const sel = profile.ocr_engine === e.id
             const tr = tests[e.id]
             return (
-              <motion.div layout key={e.id} className={`engine-card ${sel ? 'sel' : ''} ${e.available ? '' : 'na'}`} role="radio" aria-checked={sel} tabIndex={0}
-                onClick={() => patchProfile({ ocr_engine: e.id })} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); patchProfile({ ocr_engine: e.id }) } }}>
+              <motion.div layout key={e.id} className={`engine-card ${sel ? 'sel' : ''} ${e.available ? '' : 'na'}`} role="radio" aria-checked={sel} aria-disabled={!e.available} tabIndex={0} data-engine={e.id}
+                onClick={() => pick(e)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(e) } }}>
                 <span className="radio"><AnimatePresence>{sel && <motion.i initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} />}</AnimatePresence></span>
                 <div className="engine-main">
                   <div className="engine-title"><strong>{e.name}</strong>

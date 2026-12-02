@@ -403,6 +403,8 @@ def create_app(ctrl: AppController, token: str, hub: Optional[EventHub] = None,
             ctrl.profile.interval = float(ctrl.settings.get("capture.interval"))
             broadcast_profile()
         ctrl.settings_changed(reset_ocr=any(p.startswith("ocr.") for p in changed), paths=changed)
+        if "ocr.tesseract_path" in changed and ctrl.ensure_usable_engine():   # caminho do Tesseract apagado/errado
+            broadcast_profile()
         broadcast_settings()
         if any(p.startswith(("translation.", "ai.")) for p in changed):
             hub.publish({"type": "engines", "data": ctrl.translation_engines()})
@@ -590,13 +592,12 @@ def create_app(ctrl: AppController, token: str, hub: Optional[EventHub] = None,
     def ocr_engines():
         import importlib as _il
         _il.invalidate_caches()
-        out = ocr_mod.status()
-        for e in out:   # Tesseract só conta como instalado se o executável também existir
-            if e["id"] == "tesseract" and e["available"]:
-                exe = ocr_mod.find_tesseract(ctrl.settings.get("ocr.tesseract_path", "") or "")
-                if exe is None:
-                    e["available"], e["detail"] = False, "pytesseract ok, mas o executável do Tesseract não foi encontrado"
-        return out
+        # 4.1 beta 3: detecção real (Tesseract = biblioteca + executável), instalados primeiro; se o motor do
+        # perfil deixou de existir (ex.: Tesseract desinstalado), o perfil passa para o primeiro que lê de verdade
+        if ctrl.ensure_usable_engine():
+            ctrl.pipeline.refresh("full")
+            broadcast_profile()
+        return ctrl.ocr_status()
 
     @api.post("/ocr/test")
     def ocr_test(body: OcrTestBody):

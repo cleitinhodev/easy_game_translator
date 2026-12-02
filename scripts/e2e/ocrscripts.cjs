@@ -188,7 +188,10 @@ module.exports = async ({ getMain, backend, app }) => {
       const r = await api('/api/profile', 'PATCH', { ocr_engine: id })
       if (r.status !== 200) { ok(`builtin-${id}:select`, false, r); continue }
       const m = (await api('/api/metrics')).body
-      ok(`builtin-${id}:active`, m && m.ocr_engine === id, m && m.ocr_engine)
+      // 4.1 beta 3: motor não instalado não fica selecionado — continua o que lê de verdade
+      const inst = ((await api('/api/ocr/engines')).body || []).find((e) => e.id === id)
+      const want = inst && inst.available ? id : 'rapidocr'
+      ok(`builtin-${id}:active`, m && m.ocr_engine === want, { engine: m && m.ocr_engine, installed: !!(inst && inst.available) })
       rep[`builtin_${id}`] = await runPipe('single', `builtin-${id}`, /The|Take|We|Careful|You/)
       ok(`builtin-${id}:no-script-chip`, !rep[`builtin_${id}`].chips.some((c) => /Script de OCR/.test(c)), rep[`builtin_${id}`].chips)
       await stopAll()

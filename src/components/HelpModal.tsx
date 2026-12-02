@@ -1,9 +1,9 @@
 import { motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import helpPng from '@/assets/nina_window_help.png'
 import { useStore, useT } from '@/store'
 import { Modal } from './Modal'
-import { Button } from './ui'
+import { Tip } from './ui'
 import { SOFT_RAINBOW, displayVersion } from '@/lib/format'
 
 // Links do help_window.py do v3 (CleitinhoDEV)
@@ -21,6 +21,12 @@ function openLink(url: string) {
   else window.open(url, '_blank', 'noopener')
 }
 
+/** Movimento reduzido: opção do app (Opções › Geral) ou, em "sistema", a preferência do sistema. */
+export function stillMotion() {
+  const m = document.documentElement.dataset.motion
+  return m === 'reduce' || (m !== 'full' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
+
 function Fireflies() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -31,7 +37,7 @@ function Fireflies() {
     cv.width = W * dpr; cv.height = H * dpr
     ctx.scale(dpr, dpr)
     const ps = Array.from({ length: 26 }, (_, i) => ({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, dx: (Math.random() - 0.5) * 0.35, dy: (Math.random() - 0.5) * 0.35, ph: Math.random() * 6.28, c: SOFT_RAINBOW[(i * 3) % SOFT_RAINBOW.length] }))
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = stillMotion()
     let raf = 0
     const draw = () => {
       ctx.clearRect(0, 0, W, H)
@@ -51,41 +57,36 @@ function Fireflies() {
   return <canvas ref={ref} className="fireflies" aria-hidden />
 }
 
-function Typed({ text, delay = 0, speed = 38, className }: { text: string; delay?: number; speed?: number; className?: string }) {
-  const [n, setN] = useState(0)
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(text.length); return }
-    let i = 0
-    let iv: ReturnType<typeof setInterval>
-    const st = setTimeout(() => { iv = setInterval(() => { i++; setN(i); if (i >= text.length) clearInterval(iv) }, speed) }, delay)
-    return () => { clearTimeout(st); clearInterval(iv) }
-  }, [text, delay, speed])
-  return <span className={className}>{text.slice(0, n)}<i className="caret" style={{ opacity: n < text.length ? 1 : 0 }} /></span>
-}
-
 export function HelpModal() {
   const t = useT()
   const open = useStore((s) => s.modal === 'help')
   const setModal = useStore((s) => s.setModal)
-  const version = useStore((s) => s.appVersion || s.snapshot?.app.version || '4.1.0-beta.2')
+  const version = useStore((s) => s.appVersion || s.snapshot?.app.version || '4.1.0-beta.3')
   const links: [string, string, string][] = [
     [t('help.website'), LINKS.website, 'site'], [t('help.tutorial'), LINKS.tutorial, 'tut'], [t('help.donate'), LINKS.donate, 'don'],
     [t('help.channel'), LINKS.channel, 'yt'], [t('help.support'), LINKS.patreon, 'pat'], [t('help.projects'), LINKS.github, 'git'],
   ]
   return (
     <Modal open={open} onClose={() => setModal(null)} width={620} title={t('help.title')} className="help">
-      <div className="help-hero">
-        <Fireflies />
-        <motion.img src={helpPng} alt="Nina" className="help-img" draggable={false} initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7, ease: [0.22, 0.9, 0.24, 1] }} />
-        <div className="help-titles">
-          {open && <h2><Typed text="Easy Game Translator" speed={42} /></h2>}
-          {open && <p><Typed text={`v${displayVersion(version, true)} by CleitinhoDEV`} delay={950} speed={55} /></p>}
+      {/* 4.1 beta 3: título e versão centralizados no topo; imagem e botões com borda RGB animada */}
+      <header className="about-head">
+        <motion.h2 className="about-title" initial={{ opacity: 0, y: -8, letterSpacing: '0.2em' }} animate={{ opacity: 1, y: 0, letterSpacing: '0.06em' }} transition={{ duration: 0.6, ease: [0.22, 0.9, 0.24, 1] }}>Easy Game Translator</motion.h2>
+        <motion.p className="about-ver" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35, duration: 0.5 }}>
+          <span className="about-pill">v{displayVersion(version, true)}</span> <span className="about-by">by CleitinhoDEV</span>
+        </motion.p>
+      </header>
+      <div className="rgb-frame about-frame">
+        <div className="help-hero">
+          <Fireflies />
+          <motion.img src={helpPng} alt="Nina" className="help-img" draggable={false} initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7, ease: [0.22, 0.9, 0.24, 1] }} />
         </div>
       </div>
-      <div className="link-grid">
+      <div className="link-grid about-links">
         {links.map(([label, url, id], i) => (
           <motion.div key={id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 + i * 0.05 }}>
-            <Button className={`link-btn ${id}`} onClick={() => openLink(url)} tip={url.replace('https://', '')}>{label}</Button>
+            <Tip label={url.replace('https://', '')}>
+              <button type="button" className={`rgb-btn link-btn ${id}`} onClick={() => openLink(url)}><span>{label}</span></button>
+            </Tip>
           </motion.div>
         ))}
       </div>

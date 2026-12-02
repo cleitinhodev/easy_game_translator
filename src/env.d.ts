@@ -2,6 +2,8 @@
 
 type Accel = { ok: boolean; error?: string }
 
+interface CompactState { active: boolean; side: 'left' | 'right'; collapsed: boolean; height?: number }
+
 interface EgtBridge {
   platform: string
   getConfig(): Promise<EgtConfig>
@@ -32,6 +34,14 @@ interface EgtBridge {
     getBounds(): Promise<{ x: number; y: number; width: number; height: number } | null>
     setBounds(b: { x: number; y: number; width: number; height: number }): void
     onState(cb: (s: { open: boolean; clickThrough: boolean }) => void): () => void
+  }
+  compact: {
+    enter(): Promise<CompactState>
+    exit(): Promise<CompactState>
+    getState(): Promise<CompactState>
+    setCollapsed(v: boolean, ms: number): Promise<CompactState>
+    swapSide(): Promise<CompactState>
+    onState(cb: (s: CompactState) => void): () => void
   }
   hotkeys: { apply(map: Record<string, string | boolean>): Promise<Record<string, Accel>> }
   components: {

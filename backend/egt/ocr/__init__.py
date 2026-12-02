@@ -20,16 +20,38 @@ BACKENDS: dict[str, type[OcrBackend]] = {
 }
 
 
-def status() -> list[dict]:
-    """[{id, name, available, detail, pip_hint, note}] para a tela de configurações."""
+# ordem de preferência (desempate na lista e na escolha automática do motor)
+FALLBACK_ORDER = ("tesseract", "rapidocr", "easyocr", "paddleocr", "winocr")
+
+
+def engine_availability(engine_id: str, tesseract_path: str = "") -> tuple[bool, str]:
+    """Detecção REAL de um motor: biblioteca instalada e, no Tesseract, também o executável.
+    4.1 beta 3: a mesma regra vale para a lista da aba OCR, para a escolha automática e para o pipeline."""
+    cls = BACKENDS.get(engine_id)
+    if cls is None:
+        return False, "desconhecido"
+    try:
+        ok, detail = cls.availability()
+        if ok and engine_id == "tesseract" and find_tesseract(tesseract_path or "") is None:
+            ok, detail = False, "pytesseract ok, mas o executável do Tesseract não foi encontrado"
+    except Exception as exc:  # nunca quebra
+        ok, detail = False, f"erro: {exc}"
+    return ok, detail
+
+
+def _order_key(engine_id: str) -> int:
+    return FALLBACK_ORDER.index(engine_id) if engine_id in FALLBACK_ORDER else len(FALLBACK_ORDER)
+
+
+def status(tesseract_path: str = "") -> list[dict]:
+    """[{id, name, available, detail, pip_hint, note}] para a tela de configurações.
+    4.1 beta 3: os motores instalados de verdade vêm primeiro; os outros continuam na lista como "não instalado"."""
     out = []
     for cls in BACKENDS.values():
-        try:
-            ok, detail = cls.availability()
-        except Exception as exc:  # nunca quebra
-            ok, detail = False, f"erro: {exc}"
+        ok, detail = engine_availability(cls.id, tesseract_path)
         out.append({"id": cls.id, "name": cls.name, "available": ok, "detail": detail,
                     "pip_hint": cls.pip_hint, "note": cls.note})
+    out.sort(key=lambda e: (not e["available"], _order_key(e["id"])))
     return out
 
 
@@ -56,20 +78,23 @@ class OcrRegistry:
             return inst
 
     # ordem de preferência quando o motor escolhido não está utilizável
-    FALLBACK_ORDER = ("tesseract", "rapidocr", "easyocr", "paddleocr", "winocr")
+    FALLBACK_ORDER = FALLBACK_ORDER
 
     def usable(self, engine_id: str) -> bool:
         """Instalado E pronto para uso (o Tesseract também precisa do executável)."""
-        cls = BACKENDS.get(engine_id)
-        if cls is None:
-            return False
         try:
-            ok, _ = cls.availability()
-            if ok and engine_id == "tesseract":
-                ok = find_tesseract(self._opts().get("tesseract_path", "")) is not None
-        except Exception:
-            return False
-        return ok
+            path = self._opts().get("tesseract_path", "") or ""
+        except Exception:  # noqa: BLE001
+            path = ""
+        return engine_availability(engine_id, path)[0]
+
+    def status(self) -> list[dict]:
+        """status() com o caminho do Tesseract configurado pelo usuário."""
+        try:
+            path = self._opts().get("tesseract_path", "") or ""
+        except Exception:  # noqa: BLE001
+            path = ""
+        return status(path)
 
     def first_usable(self, preferred: str = "") -> Optional[str]:
         """O motor preferido se estiver utilizável; senão o primeiro utilizável; senão None."""
@@ -99,5 +124,5 @@ class OcrRegistry:
                 self._inst.clear()
 
 
-__all__ = ["BACKENDS", "OcrBackend", "OcrError", "OcrResult", "OcrRegistry", "status",
+__all__ = ["BACKENDS", "FALLBACK_ORDER", "engine_availability", "OcrBackend", "OcrError", "OcrResult", "OcrRegistry", "status",
            "find_tesseract", "boxes_to_text", "TesseractBackend"]
