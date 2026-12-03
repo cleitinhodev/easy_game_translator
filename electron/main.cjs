@@ -252,6 +252,8 @@ function endSelection(result) {
   s.selectors.close()
   if (s.hidMain && mainWin && !mainWin.isDestroyed()) { mainWin.show(); if (!IS_E2E) mainWin.focus() }
   if (s.hidBox && boxWin && !boxWin.isDestroyed()) boxWin.showInactive()
+  // 4.1 beta 4: o painel compacto volta (sem roubar o foco) depois da seleção
+  if (s.hidCompact && compactWin && !compactWin.isDestroyed()) compactWin.showInactive()
   s.resolve(result)
 }
 
@@ -262,8 +264,12 @@ function selectRegion(channel) {
     if (hidMain) mainWin.hide()
     const hidBox = !!(boxWin && !boxWin.isDestroyed() && boxWin.isVisible() && !IS_E2E)
     if (hidBox) boxWin.hide()
+    // 4.1 beta 4: no modo compacto o painel (sempre no topo, nível 'screen-saver') sai da frente enquanto a região é
+    // escolhida — assim o seletor fica por cima de tudo e o painel volta quando a seleção termina ou é cancelada.
+    const hidCompact = !!(compactWin && !compactWin.isDestroyed() && compactWin.isVisible())
+    if (hidCompact) compactWin.hide()
     const selectors = W.createSelectors({ baseUrl: APP_URL, appOrigin: APP_ORIGIN, channel, lang: resolveLang(settings.ui?.language) })
-    selecting = { resolve, selectors, channel, hidMain, hidBox }
+    selecting = { resolve, selectors, channel, hidMain, hidBox, hidCompact }
   })
 }
 

@@ -12,8 +12,8 @@ Funciona **offline** depois de instalado (OCR local, cache de traduções e moto
 > A anterior, [4.0.6](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.6), continua disponível (branch `stable-4.0.6`).
 > Veja a [política de versão estável](#versão-estável-versão-segura).
 >
-> 🧪 **Em teste: [4.1 beta 3](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)** (pré-lançamento, `v4.1.0-beta.3`) — traz o
-> [modo compacto lateral](#modo-compacto-lateral-41-beta-3), o OCR que **se configura sozinho** no primeiro uso, a janela
+> 🧪 **Em teste: [4.1 beta 4](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.4)** (pré-lançamento, `v4.1.0-beta.4`) — traz o
+> [modo compacto lateral](#modo-compacto-lateral-41-beta-3) (agora com botões para selecionar a região), o OCR que **se configura sozinho** no primeiro uso, a janela
 > Ajuda/Sobre renovada, os [Scripts de OCR](#scripts-de-ocr-41-beta) e as correções de robustez da beta 2.
 > Use se quiser experimentar; para o dia a dia, fique na **4.0.9** (estável).
 >
@@ -415,9 +415,14 @@ Para quem quer deixar o programa aberto, mas **discreto**, encostado na borda da
    (pequeno, em cima) e a **tradução** (embaixo). No **canal duplo** os canais A e B aparecem um embaixo do outro.
 3. A **aba com a seta** na lateral **recolhe** o painel (fica só a aba, pequena, na borda) e **abre** de novo quando você quiser
    ver uma tradução.
-4. No topo do painel: **Iniciar/Parar**, **trocar de lado** (direita ↔ esquerda) e o **olho**, que **volta ao modo normal** — a
+4. No topo do painel: **Iniciar/Parar**, os botões de **selecionar região** (veja abaixo), **trocar de lado** (direita ↔ esquerda) e o **olho**, que **volta ao modo normal** — a
    janela principal volta exatamente no tamanho e lugar de antes. Dá também para arrastar o painel pelo topo para mudar a altura
    (ele encaixa sozinho na borda mais próxima).
+
+**Selecionar a região sem sair do modo compacto (4.1 beta 4):** ao lado do Iniciar/Parar há um botão com o ícone de captura
+(canal único) ou **dois botões, "A" e "B"** (canal duplo; eles aparecem e somem sozinhos quando você troca o modo). Eles fazem
+exatamente a mesma seleção dos botões da tela principal: o painel some por um instante, você arrasta na tela para marcar a área
+do texto (Esc cancela) e o painel volta no mesmo lugar. Uma bolinha verde no botão indica que o canal já tem região.
 
 A captura e a tradução **continuam rodando** no modo compacto (aberto ou recolhido). O app lembra o lado, a altura e se o painel
 estava recolhido. Com **movimento reduzido** (Opções › Geral) o painel abre e fecha sem animação. No Windows, o painel some dos
@@ -678,7 +683,8 @@ onde voltar:
 |---|---|---|
 | [`stable-4.0.9`](https://github.com/cleitinhodev/easy_game_translator/tree/stable-4.0.9) | [4.0.9](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.9) | ✅ **versão segura atual** (recomendada) |
 | [`stable-4.0.6`](https://github.com/cleitinhodev/easy_game_translator/tree/stable-4.0.6) | [4.0.6](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.6) | versão segura anterior |
-| [`4.1.0-beta.3`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.3) (tag [`v4.1.0-beta.3`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)) | 4.1 beta 3 | 🧪 **pré-lançamento em teste** (modo compacto lateral, OCR sem configuração, janela Ajuda nova) — não é versão segura |
+| [`4.1.0-beta.4`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.4) (tag [`v4.1.0-beta.4`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.4)) | 4.1 beta 4 | 🧪 **pré-lançamento em teste** (botões de região no modo compacto, correção do "fantasma" da aba)
+| [`4.1.0-beta.3`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.3) (tag [`v4.1.0-beta.3`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)) | 4.1 beta 3 | pré-lançamento anterior (modo compacto lateral, OCR sem configuração, janela Ajuda nova) — não é versão segura |
 | [`4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.2) (tag [`v4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)) | 4.1 beta 2 | pré-lançamento anterior (Scripts de OCR + correções do teste de QA) |
 | [`4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.1) (tag [`v4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.1)) | 4.1 beta | pré-lançamento anterior (guardado como estava) |
 | `main` | em desenvolvimento | acompanha a versão em teste mais recente; as próximas podem trazer mudanças e testes novos |
@@ -768,7 +774,8 @@ an optional component manager, **20 UI languages** (including Arabic RTL) and 14
   machine-bound AES-GCM fallback) and can be wiped with *Options › AI › Remove key*. Monitor your own Gemini token usage at
   <https://aistudio.google.com>.
 - **Branches**: `stable-x.y.z` = approved safe versions; `x.y.z` / `x.y.z-beta.n` = one branch per published version
-  (e.g. `4.1.0-beta.3`); `main` = latest version in development/testing. Current pre-release: [4.1 beta 3](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3).
+  (e.g. `4.1.0-beta.3`); `main` = latest version in development/testing. Current pre-release: [4.1 beta 4](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.4).
+- **4.1 beta 4 (pre-release)**: the compact side panel now has *region-select buttons* next to Start/Stop (one capture button in single channel, "A" and "B" in dual channel; same selection flow as the main screen, the panel hides while you drag and comes back), and the tab no longer flashes a "ghost" when expanding.
 - **4.1 beta 3 (pre-release)**: *compact side mode* — the eye button next to the font controls turns the app into a narrow,
   always-on-top panel docked to the screen edge (captured text + translation, stacked; A/B stacked in dual channel); the arrow
   tab collapses/expands it (ShadowPlay-style) and the eye button returns to the normal window. OCR needs no setup on first use:

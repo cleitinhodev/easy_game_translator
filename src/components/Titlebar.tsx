@@ -9,7 +9,7 @@ export function Titlebar() {
   const t = useT()
   const running = useStore((s) => s.running)
   const conn = useStore((s) => s.conn)
-  const version = useStore((s) => s.appVersion || s.snapshot?.app.version || '4.1.0-beta.3')
+  const version = useStore((s) => s.appVersion || s.snapshot?.app.version || '4.1.0-beta.4')
   const platform = window.egt?.platform ?? 'linux'
   const openMenu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()

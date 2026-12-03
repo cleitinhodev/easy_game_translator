@@ -2,6 +2,25 @@
 
 Todas as mudanças das versões 4.x. Datas no formato AAAA-MM-DD.
 
+## 4.1.0-beta.4 — 2026-12-02 (pré-lançamento "4.1 beta 4")
+
+> Versão **em teste**. A versão estável (segura) continua sendo a **4.0.9**. Nada do que já existia mudou de jeito de usar.
+
+- **Modo compacto: botões de selecionar região** ao lado do Iniciar/Parar. No **canal único** há um botão quadradinho com o
+  ícone de captura; no **canal duplo** há dois, **A** e **B**, cada um selecionando a região do seu canal. Todos os botões que já
+  existiam no painel (Iniciar/Parar, trocar de lado, olho) continuam. Os botões acompanham a troca de modo ao vivo e mostram uma
+  bolinha verde quando o canal já tem região. Cada botão chama a **mesma** seleção da tela principal.
+  - Durante a seleção o painel compacto (que fica sempre no topo) **sai da frente** para o seletor aparecer por cima de tudo, e
+    **volta no mesmo lugar** quando a região é escolhida ou cancelada (Esc), sem roubar o foco do jogo.
+  - Dicas (tooltip) e `aria-label` novos nos 20 idiomas (`compact.region`, `compact.region_a`, `compact.region_b`).
+- **Correção do "fantasma" da aba ao expandir**: a janela do painel é transparente e cresce *antes* da animação; nesse instante o
+  sistema podia mostrar, por uma fração de segundo, o quadro antigo (a aba pequena) no canto errado da janela maior. Agora a aba
+  fica invisível (já pintada assim) antes de a janela crescer e só reaparece, no lugar certo, quando o painel começa a deslizar.
+  (Não foi possível reproduzir o efeito do compositor no ambiente de teste Linux/Xvfb; a causa foi identificada pela análise da
+  sequência de eventos e a ordem nova foi verificada por teste.)
+- Testes novos: `scripts/e2e/beta4.cjs` (botões de região, seletor por cima e painel de volta, A/B, troca de modo ao vivo,
+  sequência anti-fantasma).
+
 ## 4.1.0-beta.3 — 2026-12-02 (pré-lançamento "4.1 beta 3")
 
 > Versão **em teste**. A versão estável (segura) continua sendo a **4.0.9**. Nada do que já existia mudou de jeito de usar:
