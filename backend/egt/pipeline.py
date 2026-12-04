@@ -112,6 +112,9 @@ class Pipeline:
         self._err_seen: dict[str, float] = {}
         self.last_stats: dict[str, Any] = {}
         self._gen = 0
+        # 4.1 beta 5 — modo correção: com hold=True o pipeline não captura/lê/traduz nada sozinho (o texto que o usuário
+        # está editando nunca é trocado). Traduções que já estavam na fila são descartadas. hold=False volta ao normal.
+        self.hold = False
 
     # ---------------------------------------------------------------- config
     @property
@@ -271,6 +274,14 @@ class _Run:
             while not self.stop.is_set():
                 t0 = p._clock()
                 cfg = p._cfg
+                if p.hold:                      # modo correção: em espera (nada é capturado, lido ou traduzido)
+                    self.force.clear()
+                    self._pop_refresh()
+                    if not self.continuous:
+                        break
+                    self.wake.wait(max(0.05, cfg.interval))
+                    self.wake.clear()
+                    continue
                 force = first and not self.continuous or self.force.is_set()
                 self.force.clear()
                 refresh = self._pop_refresh()
@@ -576,7 +587,7 @@ class _Run:
             log.exception("erro ao traduzir (script)")
             p._post_error(f"Tradução: {type(exc).__name__}: {exc}", "translate")
             return
-        if any(j.gen != p._gen for j in batch.values()):
+        if any(j.gen != p._gen for j in batch.values()) or p.hold:
             return
         for i, name in enumerate(names):
             job = batch.get(name)
@@ -603,7 +614,7 @@ class _Run:
             log.exception("erro ao traduzir")
             p._post_error(f"Tradução: {type(exc).__name__}: {exc}", "translate")
             return
-        if job.gen != p._gen:           # a configuração mudou durante a tradução: resultado velho, descarta
+        if job.gen != p._gen or p.hold:  # configuração mudou (ou modo correção ligou) durante a tradução: descarta
             return
         if not res.ok:
             p._post_error(res.error or "falha na tradução", "translate")

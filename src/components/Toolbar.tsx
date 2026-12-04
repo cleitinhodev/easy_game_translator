@@ -158,7 +158,7 @@ export function Toolbar() {
           <span className="opt-ctl">
           <Slider width={92} min={10} max={48} step={1} value={profile.font_size} label={t('main.font')} format={(v) => `${v}`} onChange={(v) => document.documentElement.style.setProperty('--fs', `${v}px`)} onCommit={(v) => s.patchProfile({ font_size: v })} />
           <FontPicker width={58} compact align="right" />
-          {window.egt?.compact && <IconButton label={t('compact.enter')} className="compact-btn" data-testid="compact-enter" onClick={() => window.egt?.compact.enter()}><IEye size={17} /></IconButton>}
+          {window.egt?.compact && <IconButton label={t('compact.enter')} className="compact-btn" data-testid="compact-enter" onClick={async () => { await useStore.getState().setCorrection(false); window.egt?.compact.enter() }}><IEye size={17} /></IconButton>}
         </span>
         </label>
         <span className="grow" />

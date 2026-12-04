@@ -64,3 +64,4 @@ export const IEye = mk(<><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 1
 export const IKeyboard = mk(<><rect x="2" y="6" width="20" height="12" rx="2.5" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></>)
 export const ICode = mk(<><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" /></>)
 export const IUndo = mk(<><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>)
+export const IPencil = mk(<><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></>)

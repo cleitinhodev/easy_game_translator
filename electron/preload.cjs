@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('egt', {
   },
   hotkeys: {
     apply: (map) => ipcRenderer.invoke('hotkeys:apply', map),
+    suspend: (on) => ipcRenderer.send('hotkeys:suspend', !!on),
   },
   components: {
     openFolder: (id) => ipcRenderer.invoke('components:open-folder', id),

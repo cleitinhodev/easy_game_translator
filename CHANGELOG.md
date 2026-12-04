@@ -2,6 +2,30 @@
 
 Todas as mudanças das versões 4.x. Datas no formato AAAA-MM-DD.
 
+## 4.1.0-beta.5 — 2026-12-04 (pré-lançamento "4.1 beta 5")
+
+> Versão **em teste**. A versão estável (segura) continua sendo a **4.0.9**. Nada do que já existia mudou de jeito de usar.
+
+- **Modo correção ("ajuste fino")**: um **lápis** no canto do bloco do texto capturado (Original) transforma o bloco num campo
+  editável, com **borda âmbar** e o selo **"Modo correção"** (a imagem capturada continua à vista no canal único).
+  - Enquanto está ligado a captura, o OCR e a tradução automática **ficam pausados** no backend (traduções que já estavam a
+    caminho são descartadas) e a tela ignora qualquer texto automático: **o texto editado nunca é trocado**.
+  - **Traduzir** (botão ou **Ctrl+Enter**) usa o **mesmo caminho** da tradução automática: regras de substituição → junção de
+    linhas e detecção do idioma → fila de tradutores / IA (com glossário e cache) ou o modo Scripts. O resultado aparece na
+    área de tradução e vai para o **histórico**. O "Traduzir agora" (F6/atalho global) no modo correção traduz o texto corrigido.
+  - **Canal duplo**: cada bloco tem o seu lápis, mas o modo vale para os **dois canais**; Traduzir traduz A e B mantendo o
+    mapeamento (no modo Scripts, A+B numa chamada só, como sempre).
+  - Sair: lápis de novo, **Esc** ou **Voltar ao automático** — a captura volta e relê a tela na hora.
+  - **Nunca fica preso**: Iniciar, carregar perfil, trocar de canal (único ↔ duplo) ou de região, abrir o modo compacto e
+    reiniciar o backend (o estado só existe na memória) voltam ao automático, com um aviso. **Parar** mantém o modo (com tudo
+    parado ainda dá para corrigir e traduzir).
+  - Enquanto o campo tem o foco os **atalhos globais** ficam suspensos e os atalhos do app (F5/F6/Ctrl+,) não disparam; voltam
+    quando o campo perde o foco, a janela perde o foco ou o modo compacto abre.
+  - API local nova: `POST /api/correction` e `POST /api/correction/translate` (com o token, só em 127.0.0.1; até 5000
+    caracteres por canal). Textos novos nos 20 idiomas (`corr.*`).
+- Testes novos: `backend/tests/test_beta5_correction.py` (pausa do pipeline, descarte de traduções a caminho, saídas
+  automáticas, mapeamento A/B, modo Scripts, glossário/substituições, histórico, API) e `scripts/e2e/beta5.cjs`.
+
 ## 4.1.0-beta.4 — 2026-12-02 (pré-lançamento "4.1 beta 4")
 
 > Versão **em teste**. A versão estável (segura) continua sendo a **4.0.9**. Nada do que já existia mudou de jeito de usar.

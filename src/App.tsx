@@ -103,6 +103,7 @@ function MainApp() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.key.length === 1) return
+      if (e.target instanceof HTMLElement && e.target.dataset.correction) return      // 4.1 beta 5: digitando no modo correção
       if (e.key === 'F5') { e.preventDefault(); toggle() }
       else if (e.key === 'F6') { e.preventDefault(); now() }
       else if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openDrawer() }

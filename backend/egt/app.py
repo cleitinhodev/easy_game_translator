@@ -21,7 +21,7 @@ from .config import Settings
 from .db import Database
 from .glossary import Glossary
 from .history import HistoryStore
-from .languages import ALPHABETS, TARGET_LANGUAGES, detect_any
+from .languages import ALPHABETS, TARGET_LANGUAGES, alphabet as alphabet_info, detect_any, detect_source, smart_join_lines
 from .pipeline import Event, Pipeline, PipelineConfig
 from .preprocess import PreprocessOptions
 from .profiles import Profile, ProfileStore
@@ -83,6 +83,8 @@ class AppController:
         # 4.1 beta 3: motor que o usuário pediu mas não está instalado (só na memória). O perfil fica com um que lê; o
         # gerenciador de componentes mostra o pedido como "faltando" e, ao instalar, o app passa para ele sozinho.
         self.ocr_wanted: Optional[str] = None
+        # 4.1 beta 5 — modo correção (só na memória: reiniciar o backend sempre volta ao automático)
+        self.correction = False
         self.profile: Profile = (self.profiles.load_last() or Profile())
         self.profile.interval = float(self.settings.get("capture.interval", self.profile.interval))
         self._pick_default_engine()
@@ -160,6 +162,7 @@ class AppController:
         self.pipeline.set_config(self.build_config())
 
     def apply_profile(self, profile: Profile) -> None:
+        self.set_correction(False)                 # trocar de perfil sempre volta ao automático
         self.profile = profile
         self.ocr_wanted = None
         self._pick_default_engine()
@@ -204,6 +207,7 @@ class AppController:
         attr = REGION_ATTR.get(channel)
         if not attr:
             return False
+        self.set_correction(False)                 # região nova = texto novo: volta ao automático
         if bbox is None:
             setattr(self.profile, attr, None)
             self.sync()
@@ -225,7 +229,10 @@ class AppController:
             if v is None and k not in ("box_geometry",):
                 continue
             if k == "mode":
-                p.mode = "dual" if v == "dual" else "single"
+                new_mode = "dual" if v == "dual" else "single"
+                if new_mode != p.mode:
+                    self.set_correction(False)     # canal único ↔ duplo: volta ao automático (nada fica meio manual)
+                p.mode = new_mode
             elif k == "alphabet":
                 if v not in ALPHABETS:
                     raise ValueError("alfabeto inválido")
@@ -327,6 +334,7 @@ class AppController:
             self.last_error = "no_region"
             return False
         self.manager.reset_backoff()
+        self.set_correction(False)                 # Iniciar sempre volta ao automático
         self.sync()
         ok = self.pipeline.start()
         self.running = self.pipeline.running
@@ -343,6 +351,9 @@ class AppController:
         return self.start()
 
     def translate_now(self) -> bool:
+        if self.correction:                        # no modo correção só o botão "Traduzir" traduz
+            self.last_error = "correction"
+            return False
         if not self.profile.channels():
             self.last_error = "no_region"
             return False
@@ -423,6 +434,60 @@ class AppController:
     def translate_manual(self, text: str, tgt: str, src: str = "") -> TranslationResult:
         """Tradução da janela manual (detecta o idioma de origem se `src` vazio)."""
         return self.translate_pipeline_text(text, src or detect_any(text), tgt)
+
+    # ------------------------------------------------------------ modo correção (4.1 beta 5)
+    def set_correction(self, on: bool) -> bool:
+        """Liga/desliga o modo correção. Ligado: o pipeline fica em espera (não captura/lê/traduz sozinho e descarta
+        traduções que estavam na fila), então o texto editado pelo usuário nunca é trocado. Desligado: volta ao automático
+        exatamente como antes e, se a captura estiver rodando, relê a tela na hora. Devolve True se mudou."""
+        on = bool(on)
+        if on == self.correction:
+            return False
+        self.correction = on
+        self.pipeline.hold = on
+        self.pipeline._post("correction", data={"active": on})
+        if not on:
+            self.pipeline.refresh("full")
+        return True
+
+    def translate_correction(self, texts: dict) -> dict:
+        """Traduz o texto corrigido à mão pelo MESMO caminho do pipeline: regras de substituição → junção de linhas e
+        detecção do idioma → fila de tradutores / IA (com glossário e cache) ou o modo Scripts (canal A + B numa chamada
+        só, mantendo o mapeamento). Cada resultado vira um evento "translation" normal (vai para a tela e o histórico)."""
+        cfg = self.pipeline.config
+        names = ["a", "b"] if self.profile.mode == "dual" else ["uni"]     # canal duplo: sempre A e B, nessa ordem
+        texts = {k: str(v or "") for k, v in (texts or {}).items() if k in ("uni", "a", "b")}
+        al = alphabet_info(cfg.alphabet)
+        prepped: dict[str, tuple[str, str, str]] = {}      # canal → (texto mostrado, texto para traduzir, idioma)
+        for n in names:
+            raw = texts.get(n, "")
+            fixed = self.glossary.apply_replacements(raw).strip() if raw.strip() else ""
+            src_text = smart_join_lines(fixed, al.cjk) if (cfg.join_lines and fixed) else fixed
+            src = (detect_source(src_text, cfg.alphabet) if cfg.detect_source else al.hint) if src_text else ""
+            prepped[n] = (fixed, src_text, src)
+        results: dict[str, TranslationResult] = {}
+        if self.script.active():                            # modo Scripts: todos os canais numa chamada (A, B)
+            src = next((prepped[n][2] for n in names if prepped[n][2]), "")
+            out = self.translate_script_batch([prepped[n][1] for n in names], src, cfg.target, names)
+            results = dict(zip(names, out))
+        else:
+            for n in names:
+                if prepped[n][1]:
+                    results[n] = self.translate_pipeline_text(prepped[n][1], prepped[n][2], cfg.target)
+        reply = {}
+        for n in names:
+            fixed, src_text, src = prepped[n]
+            res = results.get(n)
+            if not src_text or res is None:
+                reply[n] = {"ok": True, "original": fixed, "translated": "", "skipped": True}
+                continue
+            data = {"original": fixed, "translated": res.text if res.ok else "", "ok": bool(res.ok),
+                    "error": "" if res.ok else (res.error or "falha na tradução"), "engine": res.engine,
+                    "cached": bool(getattr(res, "cached", False)) if res.ok else False,
+                    "src": (res.src or src) if res.ok else src, "tgt": cfg.target, "ms": res.elapsed_ms, "manual": True}
+            self.pipeline._post("translation", n, data)
+            reply[n] = {k: data[k] for k in ("ok", "original", "translated", "error", "engine")}
+        return reply
 
     # ------------------------------------------------------------ diagnóstico
     def ocr_self_test(self, engine_id: str, alphabet_key: str = "abc(EN)") -> tuple[bool, str]:
@@ -645,6 +710,7 @@ class AppController:
             "profiles": self.profiles.list(),
             "settings": public_view(self.settings),
             "running": bool(self.pipeline.running),
+            "correction": bool(self.correction),
             "ocr": self.ocr_status(),
             "alphabets": [{"key": a.key, "title": a.title, "tesseract": a.tesseract, "cjk": a.cjk}
                           for a in ALPHABETS.values()],

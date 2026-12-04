@@ -108,6 +108,7 @@ function openMainWindow() {
   })
   mainWin.on('maximize', () => sendMain('win:maximized', true))
   mainWin.on('unmaximize', () => sendMain('win:maximized', false))
+  mainWin.on('blur', () => suspendHotkeys(false))     // 4.1 beta 5: nunca deixa os atalhos globais desligados
   mainWin.on('closed', () => { mainWin = null })
 }
 
@@ -165,6 +166,7 @@ function placeCompact() {
   compactWin.setBounds(CG.compactBounds(compactDisplay().workArea, compact))
 }
 async function enterCompact() {
+  suspendHotkeys(false)
   if (compactWin && !compactWin.isDestroyed()) { compactWin.show(); return compactState() }
   if (mainWin && !mainWin.isDestroyed()) compact.displayId = screen.getDisplayMatching(mainWin.getBounds()).id
   const set = (await api('/api/settings')) || settings
@@ -279,10 +281,24 @@ async function runAction(action) {
   if (action === 'toggle_box') { await toggleBox(); return }
   const ep = action === 'toggle' ? '/api/pipeline/toggle' : '/api/pipeline/translate-now'
   const res = await api(ep, { method: 'POST' })
+  // 4.1 beta 5: no modo correção o "Traduzir agora" global traduz o texto corrigido (quem tem o texto é a janela)
+  if (res && !res.ok && res.error === 'correction') { sendMain('app:action', { type: 'correction-translate' }); return }
   if (res && !res.ok) sendMain('app:action', { type: 'toast', kind: 'warn', key: res.error === 'no_region' ? 'toast.no_region' : 'toast.action_failed' })
+}
+// 4.1 beta 5: enquanto o usuário digita no modo correção os atalhos globais ficam suspensos (F5/F6 etc. não disparam no
+// meio do texto). Voltam sozinhos quando o campo perde o foco, a janela perde o foco ou o modo compacto abre.
+let hotkeysSuspended = false
+function suspendHotkeys(on) {
+  on = !!on
+  if (IS_E2E) (global.__egtHotkeySuspend ||= []).push(on)
+  if (on === hotkeysSuspended) return
+  hotkeysSuspended = on
+  if (on) globalShortcut.unregisterAll()
+  else if (Object.keys(hotkeyMap).length) applyHotkeys(hotkeyMap)
 }
 function applyHotkeys(map) {
   globalShortcut.unregisterAll()
+  hotkeysSuspended = false
   hotkeyMap = map || {}
   const out = {}
   const enabled = hotkeyMap.enabled !== false
@@ -396,6 +412,7 @@ function registerIpc() {
   handle('compact:swap-side', () => swapCompactSide())
 
   handle('hotkeys:apply', (_e, map) => applyHotkeys(map))
+  listen('hotkeys:suspend', (_e, on) => suspendHotkeys(on))
   listen('app:state', (_e, s) => { Object.assign(appState, { running: !!s.running, dual: !!s.dual }); refreshTray() })
   listen('app:quit', () => app.quit())
   listen('app:language', (_e, l) => { t = makeT(resolveLang(typeof l === 'string' ? l : 'auto')); refreshTray() })

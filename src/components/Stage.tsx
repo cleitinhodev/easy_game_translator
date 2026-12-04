@@ -2,11 +2,11 @@ import { AnimatePresence, motion } from 'motion/react'
 import ninaPng from '@/assets/nina.png'
 import { bboxSize } from '@/lib/format'
 import type { Channel } from '@/lib/types'
-import { useStore, useT } from '@/store'
-import { ICheck, ICopy, IRefresh, IZap } from './icons'
+import { corrChannels, useStore, useT } from '@/store'
+import { ICheck, ICopy, IPencil, IRefresh, IUndo, IZap } from './icons'
 import { PNG, PngIcon } from './icons'
 import { Button, Chip, IconButton, RevealText, Tip } from './ui'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 function Skeleton() {
   return <div className="skeleton" aria-hidden><i style={{ width: '82%' }} /><i style={{ width: '64%' }} /><i style={{ width: '38%' }} /></div>
@@ -26,6 +26,41 @@ function CopyBtn({ text }: { text: string }) {
   )
 }
 
+/** 4.1 beta 5: o campo do modo correção. Enquanto ele tem o foco os atalhos globais ficam suspensos. */
+function CorrEditor({ ch }: { ch: Channel }) {
+  const t = useT()
+  const value = useStore((s) => s.corrTexts[ch] ?? '')
+  const setText = useStore((s) => s.setCorrText)
+  const translate = useStore((s) => s.translateCorrection)
+  const setCorrection = useStore((s) => s.setCorrection)
+  const busy = useStore((s) => s.corrBusy)
+  const dual = useStore((s) => s.profile?.mode === 'dual')
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (ch === 'uni' || ch === 'a') ref.current?.focus()
+    return () => { window.egt?.hotkeys.suspend?.(false) }      // saiu do modo correção: os atalhos voltam
+  }, [ch])
+  return (
+    <div className="corr-edit">
+      <textarea ref={ref} className="corr-text" data-correction={ch} value={value} maxLength={5000} spellCheck={false}
+        placeholder={t('corr.placeholder')} aria-label={t('corr.badge')}
+        onChange={(e) => setText(ch, e.target.value)}
+        onFocus={() => window.egt?.hotkeys.suspend?.(true)}
+        onBlur={() => window.egt?.hotkeys.suspend?.(false)}
+        onKeyDown={(e) => {
+          e.stopPropagation()                                          // nenhum atalho do app dispara enquanto digita
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); translate() }
+          else if (e.key === 'Escape') { e.preventDefault(); setCorrection(false) }
+        }} />
+      <div className="corr-actions">
+        <Button size="sm" variant="primary" icon={<PngIcon src={PNG.translate} size={15} />} busy={busy} disabled={busy}
+          tip={dual ? t('corr.translate_tip_dual') : t('corr.translate_tip')} onClick={() => translate()}>{t('corr.translate')}</Button>
+        <Button size="sm" variant="ghost" icon={<IUndo size={14} />} tip={t('corr.hint')} onClick={() => setCorrection(false)}>{t('corr.back')}</Button>
+      </div>
+    </div>
+  )
+}
+
 function Pane({ kind, ch, compact }: { kind: 'original' | 'translation'; ch: Channel; compact?: boolean }) {
   const t = useT()
   const v = useStore((s) => s.channels[ch])
@@ -34,10 +69,13 @@ function Pane({ kind, ch, compact }: { kind: 'original' | 'translation'; ch: Cha
   const thumb = useStore((s) => s.thumbs[ch])
   const refreshThumb = useStore((s) => s.refreshThumb)
   const isTr = kind === 'translation'
+  const correction = useStore((s) => s.correction && corrChannels(s.profile).includes(ch))
+  const setCorrection = useStore((s) => s.setCorrection)
+  const editing = !isTr && correction
   const text = isTr ? v.translated : v.original
   const rev = isTr ? v.rev : v.orev
   return (
-    <div className={`pane ${kind} ${compact ? 'compact' : ''}`}>
+    <div className={`pane ${kind} ${compact ? 'compact' : ''} ${editing ? 'correcting' : ''}`}>
       <div className="pane-head">
         <span className="pane-title"><i className="pane-dot" />{isTr ? t('main.translation') : t('main.original')}</span>
         <span className="pane-meta">
@@ -52,7 +90,7 @@ function Pane({ kind, ch, compact }: { kind: 'original' | 'translation'; ch: Cha
                 <Chip title={t('ocs.engine')}>{t('ocs.engine')}</Chip>
               </motion.span>
             )}
-            {!isTr && v.confidence != null && v.orev > 0 && (
+            {!isTr && !editing && v.confidence != null && v.orev > 0 && (
               <motion.span key={`${v.orev}-c`} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 <Chip tone={v.confidence >= 70 ? 'ok' : v.confidence >= 45 ? 'warn' : 'err'} title={t('main.confidence')}>{Math.round(v.confidence)}%</Chip>
               </motion.span>
@@ -65,10 +103,21 @@ function Pane({ kind, ch, compact }: { kind: 'original' | 'translation'; ch: Cha
               </motion.span>
             )}
           </AnimatePresence>
-          <CopyBtn text={text} />
+          {editing && <span className="corr-badge" title={t('corr.hint')}><IPencil size={11} /> {t('corr.badge')}</span>}
+          <CopyBtn text={editing ? '' : text} />
+          {!isTr && (
+            <IconButton label={editing ? t('corr.back') : t('corr.edit')} className={`mini corr-toggle ${editing ? 'on' : ''}`} aria-pressed={editing}
+              data-corr-toggle={ch} onClick={() => setCorrection(!editing)}><IPencil size={14} /></IconButton>
+          )}
         </span>
       </div>
-      <div className="pane-body selectable">
+      {editing ? (
+        <div className="pane-body corr-body">
+          {/* a imagem capturada fica visível (canal único) para conferir o texto enquanto corrige */}
+          {!compact && thumb && <div className="thumb"><img src={thumb} alt={t('main.captured_region')} draggable={false} /></div>}
+          <CorrEditor ch={ch} />
+        </div>
+      ) : <div className="pane-body selectable">
         {!isTr && thumb && (
           <div className="thumb">
             <img src={thumb} alt={t('main.captured_region')} draggable={false} />
@@ -83,7 +132,7 @@ function Pane({ kind, ch, compact }: { kind: 'original' | 'translation'; ch: Cha
           <p className="placeholder">{t('main.waiting')}</p>
         )}
         {isTr && !v.ok && v.error && <div className="pane-error">{t('main.translate_fail')}</div>}
-      </div>
+      </div>}
     </div>
   )
 }

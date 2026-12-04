@@ -43,7 +43,7 @@ interface EgtBridge {
     swapSide(): Promise<CompactState>
     onState(cb: (s: CompactState) => void): () => void
   }
-  hotkeys: { apply(map: Record<string, string | boolean>): Promise<Record<string, Accel>> }
+  hotkeys: { apply(map: Record<string, string | boolean>): Promise<Record<string, Accel>>; suspend?(on: boolean): void }
   components: {
     openFolder(id: string): Promise<{ ok: boolean; error?: string; path?: string }>
     pickFolder(opts?: { title?: string }): Promise<string | null>

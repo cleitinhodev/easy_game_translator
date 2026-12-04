@@ -89,6 +89,8 @@ export interface Snapshot {
   profiles: string[]
   settings: Settings
   running: boolean
+  /** 4.1 beta 5: modo correção ligado (só na memória do backend) */
+  correction?: boolean
   ocr: OcrEngine[]
   alphabets: Alphabet[]
   languages: Language[]

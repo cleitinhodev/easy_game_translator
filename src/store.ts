@@ -42,6 +42,10 @@ interface State {
   lang: Lang
   /** versão do app (Electron); o backend pode ser reaproveitado de uma build anterior */
   appVersion: string
+  /** 4.1 beta 5: modo correção — o usuário edita o texto capturado e só traduz quando pede */
+  correction: boolean
+  corrTexts: Partial<Record<Channel, string>>
+  corrBusy: boolean
   // ações
   init: () => Promise<void>
   toast: (kind: ToastKind, text: string, ttl?: number) => void
@@ -60,11 +64,16 @@ interface State {
   clearRegion: (ch: Channel) => Promise<void>
   refreshThumb: (ch: Channel) => Promise<void>
   toggleBox: () => Promise<void>
+  setCorrection: (on: boolean) => Promise<boolean>
+  setCorrText: (ch: Channel, text: string) => void
+  translateCorrection: () => Promise<void>
 }
 
 let toastId = 1
 let initialized = false
 const pendingTimers: Record<string, ReturnType<typeof setTimeout>> = {}
+/** canais que o modo correção edita: os dois no canal duplo (o mapeamento A/B é mantido), senão o único */
+export const corrChannels = (p: Profile | null): Channel[] => (p?.mode === 'dual' ? ['a', 'b'] : ['uni'])
 
 export const useStore = create<State>((set, get) => {
   const handle = (m: WsMessage) => {
@@ -91,7 +100,20 @@ export const useStore = create<State>((set, get) => {
         set({ running: !!d.running })
         break
       }
+      case 'correction': {
+        const on = !!m.data?.active
+        const was = get().correction
+        if (on && !was) set((s) => ({ correction: true, corrTexts: seedCorr(s) }))
+        else if (!on && was) {
+          // o backend saiu sozinho (Iniciar, troca de perfil/canal/região): avisa e volta ao automático
+          set({ correction: false, corrTexts: {}, corrBusy: false })
+          window.egt?.hotkeys.suspend?.(false)
+          get().toast('info', get().t('corr.auto_exit'))
+        }
+        break
+      }
       case 'pending': {
+        if (get().correction && !get().corrBusy) break
         const ch = (m.channel || 'uni') as Channel
         set((s) => ({ channels: { ...s.channels, [ch]: { ...s.channels[ch], pending: true } } }))
         clearTimeout(pendingTimers[ch])      // rede de segurança: nunca fica preso em "Traduzindo…"
@@ -105,12 +127,14 @@ export const useStore = create<State>((set, get) => {
         break
       }
       case 'ocr': {
+        if (get().correction) break        // modo correção: a captura nunca troca o texto editado
         const ch = (m.channel || 'uni') as Channel
         const d = m.data
         set((s) => ({ channels: { ...s.channels, [ch]: { ...s.channels[ch], original: d.text, confidence: d.confidence ?? null, ocrEngine: d.engine || '', orev: s.channels[ch].orev + 1, empty: false } } }))
         break
       }
       case 'empty': {
+        if (get().correction) break
         const ch = (m.channel || 'uni') as Channel
         const clear = get().settings?.ui.clear_on_empty
         set((s) => ({ channels: { ...s.channels, [ch]: { ...s.channels[ch], original: clear ? '' : s.channels[ch].original, translated: clear ? '' : s.channels[ch].translated, empty: true, pending: false } } }))
@@ -119,6 +143,7 @@ export const useStore = create<State>((set, get) => {
       case 'translation': {
         const ch = (m.channel || 'uni') as Channel
         const d = m.data
+        if (get().correction && !d.manual) break     // só o "Traduzir" do modo correção atualiza a tela
         if (d.ok) {
           set((s) => ({
             channels: {
@@ -155,10 +180,14 @@ export const useStore = create<State>((set, get) => {
     }
   }
 
+  // textos iniciais do modo correção = o que está na tela agora (cada canal com o seu)
+  const seedCorr = (st: State, prof?: Profile | null) =>
+    Object.fromEntries(corrChannels(prof ?? st.profile).map((c) => [c, st.channels[c].original])) as Partial<Record<Channel, string>>
+
   const applySnapshot = (s: Snapshot) => {
     set((st) => ({
       snapshot: s, profile: s.profile, settings: s.settings, profiles: s.profiles, ocr: s.ocr, engines: s.engines,
-      metrics: s.metrics, running: s.running, autocheck: s.autocheck ?? st.autocheck, script: s.script ?? st.script, ocrScript: s.ocr_script ?? st.ocrScript, lang: resolveLang(s.settings.ui.language, systemLanguages()), ready: true,
+      metrics: s.metrics, running: s.running, correction: !!s.correction, corrTexts: s.correction ? (st.correction ? st.corrTexts : seedCorr(st, s.profile)) : {}, autocheck: s.autocheck ?? st.autocheck, script: s.script ?? st.script, ocrScript: s.ocr_script ?? st.ocrScript, lang: resolveLang(s.settings.ui.language, systemLanguages()), ready: true,
       boxOpen: st.boxOpen,
     }))
   }
@@ -170,6 +199,7 @@ export const useStore = create<State>((set, get) => {
     thumbs: { uni: '', a: '', b: '' },
     toasts: [], drawer: { open: false, tab: 'general' }, modal: null, boxOpen: false, clickThrough: false, logs: [],
     historyTick: 0, historyEvent: null, compJobs: {}, compTick: 0, confirm: null, lang: resolveLang('auto', systemLanguages()), appVersion: '',
+    correction: false, corrTexts: {}, corrBusy: false,
 
     t: (key, params) => translate(get().lang, key, params),
 
@@ -180,7 +210,7 @@ export const useStore = create<State>((set, get) => {
       if (window.egt) cfg = await window.egt.getConfig()
       else {
         const q = new URLSearchParams(location.search)   // modo navegador (testes/dev sem Electron)
-        cfg = { port: Number(q.get('port')), token: q.get('token') || '', platform: 'linux', version: '4.1.0-beta.4', isDev: true, material: 'none', appOrigin: '', e2e: false, userData: '' }
+        cfg = { port: Number(q.get('port')), token: q.get('token') || '', platform: 'linux', version: '4.1.0-beta.5', isDev: true, material: 'none', appOrigin: '', e2e: false, userData: '' }
       }
       configureApi(cfg.port, cfg.token)
       set({ appVersion: cfg.version || '' })
@@ -208,7 +238,8 @@ export const useStore = create<State>((set, get) => {
         else if (a.type === 'open') {
           if (a.what === 'settings') get().openDrawer()
           else get().setModal(a.what as ModalId)
-        } else if (a.type === 'always-on-top') get().patchSettings({ 'ui.always_on_top': !!a.value })
+        } else if (a.type === 'correction-translate') get().translateCorrection()
+        else if (a.type === 'always-on-top') get().patchSettings({ 'ui.always_on_top': !!a.value })
       })
     },
 
@@ -241,8 +272,44 @@ export const useStore = create<State>((set, get) => {
       set({ running: r.running })
     },
     async translateNow() {
+      if (get().correction) { await get().translateCorrection(); return }
       const r = await api.post<{ ok: boolean; error: string }>('/api/pipeline/translate-now')
       if (!r.ok) get().toast('warn', r.error === 'no_region' ? get().t('toast.no_region') : r.error)
+    },
+    async setCorrection(on) {
+      if (on === get().correction) return true
+      if (!on) {
+        // sair nunca falha do lado da tela: mesmo sem resposta do backend a janela volta ao automático
+        set({ correction: false, corrTexts: {}, corrBusy: false })
+        window.egt?.hotkeys.suspend?.(false)
+        try { await api.post('/api/correction', { active: false }) } catch { /* backend reiniciado já volta ao automático */ }
+        return true
+      }
+      try {
+        await api.post('/api/correction', { active: true })
+        set((s) => ({
+          correction: true, corrTexts: s.correction ? s.corrTexts : seedCorr(s),
+          channels: Object.fromEntries(Object.entries(s.channels).map(([k, c]) => [k, { ...c, pending: false }])) as typeof s.channels,
+        }))
+        return true
+      } catch (e: any) { get().toast('error', mapError(String(e.message), get().t)); return false }
+    },
+    setCorrText: (ch, text) => set((s) => ({ corrTexts: { ...s.corrTexts, [ch]: text } })),
+    async translateCorrection() {
+      const st = get()
+      if (!st.correction || st.corrBusy) return
+      const chs = corrChannels(st.profile)
+      const texts = Object.fromEntries(chs.map((c) => [c, (st.corrTexts[c] ?? '').slice(0, 5000)]))
+      if (!chs.some((c) => texts[c].trim())) { st.toast('info', st.t('corr.empty')); return }
+      set((s) => ({ corrBusy: true, channels: { ...s.channels, ...Object.fromEntries(chs.filter((c) => texts[c].trim()).map((c) => [c, { ...s.channels[c], pending: true }])) } }))
+      try {
+        const r = await api.post<{ ok: boolean; results: Record<string, { ok: boolean; error?: string; skipped?: boolean }> }>('/api/correction/translate', { texts })
+        const err = Object.values(r.results || {}).find((x) => !x.ok && !x.skipped && x.error)
+        if (err) st.toast('warn', mapError(String(err.error), get().t), 6000)
+      } catch (e: any) { get().toast('error', mapError(String(e.message), get().t)) }
+      finally {
+        set((s) => ({ corrBusy: false, channels: { ...s.channels, ...Object.fromEntries(chs.map((c) => [c, { ...s.channels[c], pending: false }])) } }))
+      }
     },
     async selectRegion(ch) {
       if (!window.egt) { get().toast('info', 'Electron necessário para selecionar a região'); return }

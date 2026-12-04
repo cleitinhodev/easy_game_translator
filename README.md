@@ -12,15 +12,15 @@ Funciona **offline** depois de instalado (OCR local, cache de traduções e moto
 > A anterior, [4.0.6](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.6), continua disponível (branch `stable-4.0.6`).
 > Veja a [política de versão estável](#versão-estável-versão-segura).
 >
-> 🧪 **Em teste: [4.1 beta 4](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.4)** (pré-lançamento, `v4.1.0-beta.4`) — traz o
-> [modo compacto lateral](#modo-compacto-lateral-41-beta-3) (agora com botões para selecionar a região), o OCR que **se configura sozinho** no primeiro uso, a janela
+> 🧪 **Em teste: [4.1 beta 5](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.5)** (pré-lançamento, `v4.1.0-beta.5`) — traz o
+> [modo correção](#modo-correção-41-beta-5) (corrigir à mão o texto capturado e traduzir quando quiser), o [modo compacto lateral](#modo-compacto-lateral-41-beta-3) (agora com botões para selecionar a região), o OCR que **se configura sozinho** no primeiro uso, a janela
 > Ajuda/Sobre renovada, os [Scripts de OCR](#scripts-de-ocr-41-beta) e as correções de robustez da beta 2.
 > Use se quiser experimentar; para o dia a dia, fique na **4.0.9** (estável).
 >
 > 📖 **Tutorial online com imagens:** <https://cleitinhodev.github.io/homepage/projects/easy-game-translator-tutorial/>
 
 **Índice:** [O que é](#o-que-é) · [Download](#download-e-instalação) · [Iniciantes: Windows](#windows) · [Iniciantes: Linux](#linux) ·
-[Primeiro uso](#primeiro-uso) · [Tradutores](#tradutores) · [IA](#ia-opcional) · [Scripts](#scripts) · [Scripts de OCR (beta)](#scripts-de-ocr-41-beta) · [Modo compacto (beta)](#modo-compacto-lateral-41-beta-3) ·
+[Primeiro uso](#primeiro-uso) · [Tradutores](#tradutores) · [IA](#ia-opcional) · [Scripts](#scripts) · [Scripts de OCR (beta)](#scripts-de-ocr-41-beta) · [Modo compacto (beta)](#modo-compacto-lateral-41-beta-3) · [Modo correção (beta)](#modo-correção-41-beta-5) ·
 [Segurança e privacidade](#segurança-e-privacidade) · [Versão estável](#versão-estável-versão-segura) ·
 [Perguntas frequentes](#perguntas-frequentes) · [Compilar](#compilar-a-partir-do-código) · [Licença](#licença) · [English](#english-summary)
 
@@ -429,6 +429,28 @@ estava recolhido. Com **movimento reduzido** (Opções › Geral) o painel abre 
 prints/gravações (o OCR não lê a si mesmo), como o Box Mode. No Linux, o fundo transparente da aba precisa de um compositor
 (o padrão em GNOME, KDE, Cinnamon, XFCE recentes).
 
+## Modo correção (4.1 beta 5)
+
+Quando o OCR erra uma letra ou junta palavras, dá para **corrigir o texto à mão** e traduzir só quando quiser:
+
+1. Clique no **lápis** no canto do bloco **Original** (o texto capturado). O bloco vira um campo editável com **borda âmbar** e o
+   selo **"Modo correção"**; a imagem capturada continua visível (canal único) para conferir.
+2. Corrija o texto. Enquanto o modo está ligado, a **captura e a tradução automáticas ficam pausadas**: nada troca o que você
+   está editando.
+3. Clique em **Traduzir** (ou **Ctrl+Enter**). A tradução usa **o mesmo caminho** da tradução automática — fila de tradutores,
+   IA ou modo Scripts, com **glossário** e **regras de substituição** — aparece na área de tradução e vai para o **histórico**.
+   Dá para corrigir e traduzir quantas vezes quiser.
+4. Para voltar ao normal: o **lápis** de novo, **Esc** ou **Voltar ao automático**. A captura volta na hora, como antes.
+
+No **canal duplo** cada bloco tem o seu lápis, mas o modo vale para **os dois canais** juntos: os dois ficam editáveis e o
+Traduzir traduz A e B (cada um no seu canal; no modo Scripts os dois vão numa chamada só, como sempre).
+
+Para nunca ficar "preso" no modo manual, o app **volta ao automático sozinho** ao **Iniciar** a captura, trocar de **perfil**,
+de **canal** (único ↔ duplo) ou de **região**, ao abrir o **modo compacto** e quando o backend reinicia (um aviso aparece).
+**Parar** não sai do modo correção (com tudo parado ainda dá para corrigir e traduzir). Enquanto você digita no campo, os
+**atalhos globais** (Iniciar/Parar, Traduzir agora, Box) e os atalhos do app (F5/F6) ficam suspensos e voltam quando o campo
+perde o foco. Tudo acontece no seu PC: o texto corrigido só sai dele se o tradutor escolhido for online, como na tradução normal.
+
 ## Scripts de OCR (4.1 beta)
 
 > 🧪 **Em teste na [4.1 beta 3](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)** (pré-lançamento, desde a 4.1 beta). A versão estável continua sendo a
@@ -683,7 +705,8 @@ onde voltar:
 |---|---|---|
 | [`stable-4.0.9`](https://github.com/cleitinhodev/easy_game_translator/tree/stable-4.0.9) | [4.0.9](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.9) | ✅ **versão segura atual** (recomendada) |
 | [`stable-4.0.6`](https://github.com/cleitinhodev/easy_game_translator/tree/stable-4.0.6) | [4.0.6](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.0.6) | versão segura anterior |
-| [`4.1.0-beta.4`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.4) (tag [`v4.1.0-beta.4`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.4)) | 4.1 beta 4 | 🧪 **pré-lançamento em teste** (botões de região no modo compacto, correção do "fantasma" da aba)
+| [`4.1.0-beta.5`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.5) (tag [`v4.1.0-beta.5`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.5)) | 4.1 beta 5 | 🧪 **pré-lançamento em teste** (modo correção: corrigir o texto capturado e traduzir manualmente)
+| [`4.1.0-beta.4`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.4) (tag [`v4.1.0-beta.4`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.4)) | 4.1 beta 4 | pré-lançamento anterior (botões de região no modo compacto, correção do "fantasma" da aba) — não é versão segura |
 | [`4.1.0-beta.3`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.3) (tag [`v4.1.0-beta.3`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.3)) | 4.1 beta 3 | pré-lançamento anterior (modo compacto lateral, OCR sem configuração, janela Ajuda nova) — não é versão segura |
 | [`4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.2) (tag [`v4.1.0-beta.2`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.2)) | 4.1 beta 2 | pré-lançamento anterior (Scripts de OCR + correções do teste de QA) |
 | [`4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/tree/4.1.0-beta.1) (tag [`v4.1.0-beta.1`](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.1)) | 4.1 beta | pré-lançamento anterior (guardado como estava) |
@@ -774,7 +797,8 @@ an optional component manager, **20 UI languages** (including Arabic RTL) and 14
   machine-bound AES-GCM fallback) and can be wiped with *Options › AI › Remove key*. Monitor your own Gemini token usage at
   <https://aistudio.google.com>.
 - **Branches**: `stable-x.y.z` = approved safe versions; `x.y.z` / `x.y.z-beta.n` = one branch per published version
-  (e.g. `4.1.0-beta.3`); `main` = latest version in development/testing. Current pre-release: [4.1 beta 4](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.4).
+  (e.g. `4.1.0-beta.3`); `main` = latest version in development/testing. Current pre-release: [4.1 beta 5](https://github.com/cleitinhodev/easy_game_translator/releases/tag/v4.1.0-beta.5).
+- **4.1 beta 5 (pre-release)**: *correction mode* — a pencil on the captured-text block lets you fix the OCR text by hand (amber border + "Correction mode" badge); automatic capture/translation pause, and **Translate** (or Ctrl+Enter) runs the same pipeline (translator queue, AI or Scripts, with glossary/replacements) and records history. Dual channel edits and translates A and B together. Pencil, Esc or "Back to automatic" resume; Start, profile/channel/region change, compact mode and backend restart also exit it automatically.
 - **4.1 beta 4 (pre-release)**: the compact side panel now has *region-select buttons* next to Start/Stop (one capture button in single channel, "A" and "B" in dual channel; same selection flow as the main screen, the panel hides while you drag and comes back), and the tab no longer flashes a "ghost" when expanding.
 - **4.1 beta 3 (pre-release)**: *compact side mode* — the eye button next to the font controls turns the app into a narrow,
   always-on-top panel docked to the screen edge (captured text + translation, stacked; A/B stacked in dual channel); the arrow

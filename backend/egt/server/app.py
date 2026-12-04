@@ -19,7 +19,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.websockets import WebSocketDisconnect
 
 from .. import APP_AUTHOR, APP_NAME, __version__, logsetup, paths
@@ -84,6 +84,21 @@ class PreviewBody(BaseModel):
     processed: bool = False
     read: bool = False
     max_width: int = 720
+
+
+class CorrectionBody(BaseModel):
+    active: bool
+
+
+class CorrectionTranslateBody(BaseModel):
+    texts: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("texts")
+    @classmethod
+    def _limits(cls, v: dict) -> dict:
+        if len(v) > 3 or any(len(t) > 5000 for t in v.values()):
+            raise ValueError("texto grande demais")
+        return v
 
 
 class ManualBody(BaseModel):
@@ -326,6 +341,18 @@ def create_app(ctrl: AppController, token: str, hub: Optional[EventHub] = None,
     def p_now():
         ctrl.last_error = ""
         return _action_result(ctrl.translate_now())
+
+    # ---------------------------------------------------------------- modo correção (4.1 beta 5)
+    @api.post("/correction")
+    def correction(body: CorrectionBody):
+        ctrl.set_correction(body.active)
+        return {"active": bool(ctrl.correction), "running": bool(ctrl.pipeline.running)}
+
+    @api.post("/correction/translate")
+    def correction_translate(body: CorrectionTranslateBody):
+        if not ctrl.correction:
+            raise HTTPException(409, "o modo correção não está ligado")
+        return {"ok": True, "results": ctrl.translate_correction(body.texts)}
 
     # ---------------------------------------------------------------- perfil
     @api.get("/profile")
