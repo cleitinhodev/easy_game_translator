@@ -533,7 +533,6 @@
  "ocs.approved": "Đã xác nhận và bật script OCR “{name}”.",
  "ocs.base64": "Gửi kèm ảnh dạng base64",
  "ocs.base64_tip": "Ngoài đường dẫn tệp PNG, đặt ảnh dạng base64 vào trong JSON. Hữu ích nếu script của bạn không đọc được tệp.",
- "ocs.beta_note": "Tính năng đang thử nghiệm trong 4.1 beta. Bản ổn định vẫn là 4.0.9.",
  "ocs.builtin_note": "Script OCR của bạn vẫn được lưu. Quay lại “Script của tôi” để dùng lại.",
  "ocs.c_after": "Ứng dụng lo phần còn lại: chụp, ảnh thu nhỏ, phát hiện thay đổi, làm sạch chữ, quy tắc thay thế, bộ lọc và dịch.",
  "ocs.c_dual": "Ở kênh đôi luôn có 2 ảnh theo thứ tự [kênh A, kênh B] và script trả về 2 kết quả. Ở kênh đơn, 1 ảnh và 1 kết quả.",

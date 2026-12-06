@@ -533,7 +533,6 @@
  "ocs.approved": "OCR-script “{name}” bevestigd en geactiveerd.",
  "ocs.base64": "Afbeeldingen ook als base64 versturen",
  "ocs.base64_tip": "Zet naast de paden van de PNG-bestanden de afbeeldingen ook als base64 in de JSON. Handig als je script geen bestanden kan lezen.",
- "ocs.beta_note": "Functie in test in 4.1 bèta. De stabiele versie is nog steeds 4.0.9.",
  "ocs.builtin_note": "Je OCR-script blijft bewaard. Ga terug naar “Mijn script” om het weer te gebruiken.",
  "ocs.c_after": "De app regelt de rest: vastleggen, miniatuur, wijzigingsdetectie, tekstopschoning, vervangregels, filters en vertaling.",
  "ocs.c_dual": "Bij dubbel kanaal komen er altijd 2 afbeeldingen, in de volgorde [kanaal A, kanaal B], en geeft het script 2 uitvoers terug. Bij enkel kanaal 1 afbeelding en 1 uitvoer.",

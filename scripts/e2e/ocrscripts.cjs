@@ -52,7 +52,7 @@ module.exports = async ({ getMain, backend, app }) => {
     await api('/api/settings', 'PATCH', { changes: { 'ui.language': 'pt-BR', 'ui.typewriter': false } }); await js(`window.egt.app.setLanguage('pt-BR')`)
     await sleep(2500); await js(`document.querySelector('.intro')?.click()`); await sleep(1200)
     const ver = await js(`document.querySelector('.titlebar')?.innerText || ''`)
-    ok('version:4.1-beta', /4\.1 beta/.test(ver), ver)
+    ok('version:4.2', /v4\.2(?![.\d])/.test(ver) && !/beta/i.test(ver), ver)
     const eng0 = (await api('/api/ocr/engines')).body
     rep.ocr_engines = eng0
     // aba OCR — padrão: motores do app

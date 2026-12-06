@@ -533,7 +533,6 @@
  "ocs.approved": "OCR-Skript „{name}“ bestätigt und aktiviert.",
  "ocs.base64": "Bilder zusätzlich als Base64 senden",
  "ocs.base64_tip": "Legt die Bilder zusätzlich zu den Pfaden der PNG-Dateien als Base64 ins JSON. Praktisch, wenn dein Skript keine Dateien lesen kann.",
- "ocs.beta_note": "Funktion im Test in 4.1 Beta. Die stabile Version ist weiterhin 4.0.9.",
  "ocs.builtin_note": "Dein OCR-Skript bleibt gespeichert. Wechsle zurück zu „Mein Skript“, um es wieder zu nutzen.",
  "ocs.c_after": "Den Rest erledigt die App: Erfassung, Miniatur, Änderungserkennung, Textbereinigung, Ersetzungsregeln, Filter und Übersetzung.",
  "ocs.c_dual": "Im Doppelkanal kommen immer 2 Bilder in der Reihenfolge [Kanal A, Kanal B], und das Skript gibt 2 Ausgaben zurück. Im Einzelkanal 1 Bild und 1 Ausgabe.",

@@ -60,7 +60,7 @@ export function OcrSourceCard({ view, setView }: { view: 'builtin' | 'script'; s
       right={<Chip tone={on ? 'accent' : 'default'}>{t('ocs.reading_with', { name: ocrEngineName(t, settings, ocr, profile.ocr_engine) })}</Chip>}>
       <div data-testid="ocs-source">
         <Segmented value={view} label={t('ocs.source')} onChange={pick}
-          options={[{ value: 'builtin', label: t('ocs.src_builtin') }, { value: 'script', label: <>{t('ocs.src_script')} <span className="ocs-beta">beta</span></> }]} />
+          options={[{ value: 'builtin', label: t('ocs.src_builtin') }, { value: 'script', label: t('ocs.src_script') }]} />
       </div>
       {view === 'script' && !on && <p className="muted small" data-testid="ocs-not-active">{usable ? t('ocs.not_active') : t('ocs.need_file')}</p>}
       {view === 'builtin' && info?.path && <p className="muted small">{t('ocs.builtin_note')}</p>}
@@ -124,7 +124,6 @@ export function OcrScriptPanel() {
         <Row label={t('ocs.use')} hint={t('ocs.use_tip')}>
           <Switch checked={on} label={t('ocs.use')} onChange={setOn} />
         </Row>
-        <p className="muted small">{t('ocs.beta_note')}</p>
       </Section>
 
       <Section title={t('ocs.file')} desc={t('sc.file_tip')}>

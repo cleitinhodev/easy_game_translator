@@ -533,7 +533,6 @@
  "ocs.approved": "OCR script “{name}” confirmed and activated.",
  "ocs.base64": "Also send the images as base64",
  "ocs.base64_tip": "Besides the paths of the PNG files, puts the images as base64 inside the JSON. Useful if your script can't read files.",
- "ocs.beta_note": "Feature in testing in 4.1 beta. The stable version is still 4.0.9.",
  "ocs.builtin_note": "Your OCR script is still saved. Go back to “My script” to use it again.",
  "ocs.c_after": "The app handles the rest: capture, thumbnail, change detection, text cleanup, replacement rules, filters and translation.",
  "ocs.c_dual": "In dual channel there are always 2 images, in the order [channel A, channel B], and the script returns 2 outputs. In single channel, 1 image and 1 output.",

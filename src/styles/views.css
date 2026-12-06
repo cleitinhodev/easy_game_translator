@@ -367,8 +367,6 @@ html[dir='rtl'] .drawer, html[dir='rtl'] .modal-layer .modal { direction: rtl; }
 
 /* ---- 4.1 beta: script de OCR (aba OCR) */
 .ocs-panel { display: flex; flex-direction: column; gap: inherit; }
-.ocs-beta { display: inline-block; margin-inline-start: 4px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .04em;
-  text-transform: uppercase; background: rgba(255, 204, 77, .16); color: #ffd76a; border: 1px solid rgba(255, 204, 77, .35); vertical-align: 1px; }
 .ocs-results { overflow: hidden; display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .ocs-res { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: rgba(120, 160, 255, .04); }
 .ocs-res-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

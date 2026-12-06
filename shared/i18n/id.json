@@ -533,7 +533,6 @@
  "ocs.approved": "Skrip OCR “{name}” dikonfirmasi dan diaktifkan.",
  "ocs.base64": "Kirim gambar juga dalam base64",
  "ocs.base64_tip": "Selain path file PNG, menaruh gambar dalam base64 di dalam JSON. Berguna jika skrip Anda tidak bisa membaca file.",
- "ocs.beta_note": "Fitur uji coba di 4.1 beta. Versi stabil tetap 4.0.9.",
  "ocs.builtin_note": "Skrip OCR Anda tetap tersimpan. Kembali ke “Skrip saya” untuk memakainya lagi.",
  "ocs.c_after": "Sisanya diurus aplikasi: tangkapan, thumbnail, deteksi perubahan, pembersihan teks, aturan penggantian, filter, dan terjemahan.",
  "ocs.c_dual": "Pada kanal ganda selalu datang 2 gambar dengan urutan [kanal A, kanal B], dan skrip mengembalikan 2 output. Pada kanal tunggal, 1 gambar dan 1 output.",

@@ -2,6 +2,19 @@
 
 Todas as mudanças das versões 4.x. Datas no formato AAAA-MM-DD.
 
+## 4.2 — 2026-12-06 (versão segura / estável "4.2")
+
+> ✅ **Versão estável.** É a 4.1 beta 5 aprovada nos testes, **sem nenhuma mudança de função**: reúne tudo o que foi testado nas pré-versões
+> 4.1 beta 1 a 5 (OCR que se configura sozinho com detecção real dos motores e RapidOCR embutido, janela Sobre renovada, modo compacto
+> lateral com botões de região, modo correção, Scripts de OCR e melhorias nos Scripts, correções de robustez e 20 idiomas).
+> As versões anteriores (4.0.9, 4.0.6 e as betas 4.1) continuam disponíveis em Releases e nos seus branches.
+
+- O nome da versão passa a ser **4.2** (interface, nomes dos arquivos, branch `4.2`, `stable-4.2` e tag `v4.2`). Internamente o número
+  continua no padrão semver **4.2.0** (`package.json`, pacote `.deb`, propriedades do instalador do Windows).
+- Os selos "beta" foram retirados da interface: o seletor "Meu script" da aba OCR e o aviso "em teste na 4.1 beta" (removido nos 20 idiomas).
+- Os nomes dos arquivos gerados dizem `4.2` (`EasyGameTranslator-4.2-setup.exe`, `-portable.exe`, `-x86_64.AppImage`, `-amd64.deb`).
+- README atualizado: 4.2 como versão estável atual, novidades desde a 4.0.9 e como voltar para as versões anteriores.
+
 ## 4.1.0-beta.5 — 2026-12-04 (pré-lançamento "4.1 beta 5")
 
 > Versão **em teste**. A versão estável (segura) continua sendo a **4.0.9**. Nada do que já existia mudou de jeito de usar.

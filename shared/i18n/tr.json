@@ -533,7 +533,6 @@
  "ocs.approved": "OCR betiği “{name}” onaylandı ve etkinleştirildi.",
  "ocs.base64": "Görüntüleri base64 olarak da gönder",
  "ocs.base64_tip": "PNG dosyalarının yollarına ek olarak görüntüleri base64 biçiminde JSON'a koyar. Betiğiniz dosya okuyamıyorsa işe yarar.",
- "ocs.beta_note": "4.1 beta'da test aşamasında bir özellik. Kararlı sürüm hâlâ 4.0.9.",
  "ocs.builtin_note": "OCR betiğiniz kayıtlı kalır. Yeniden kullanmak için “Betiğim”e dönün.",
  "ocs.c_after": "Gerisini uygulama halleder: yakalama, küçük resim, değişiklik algılama, metin temizliği, değiştirme kuralları, filtreler ve çeviri.",
  "ocs.c_dual": "Çift kanalda her zaman [kanal A, kanal B] sırasıyla 2 görüntü gelir ve betik 2 çıktı döndürür. Tek kanalda 1 görüntü ve 1 çıktı.",

@@ -34,7 +34,7 @@ nsis:
   installerIcon: buildres/icon.ico
   uninstallerIcon: buildres/icon.ico
   installerHeaderIcon: buildres/icon.ico
-  artifactName: EasyGameTranslator-${version}-setup.${ext}
+  artifactName: EasyGameTranslator-4.2-setup.${ext}   # 4.2: o nome do arquivo usa o nome da versão (4.2); package.json segue em 4.2.0 (semver)
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
@@ -43,10 +43,10 @@ nsis:
   shortcutName: Easy Game Translator
   deleteAppDataOnUninstall: false
 portable:
-  artifactName: EasyGameTranslator-${version}-portable.${ext}
+  artifactName: EasyGameTranslator-4.2-portable.${ext}
 linux:
   icon: buildres/icon.png
   target: [AppImage]
   category: Utility
   synopsis: Tradutor de jogos em tempo real com OCR
-  artifactName: EasyGameTranslator-${version}-${arch}.${ext}
+  artifactName: EasyGameTranslator-4.2-${arch}.${ext}

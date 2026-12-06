@@ -533,7 +533,6 @@
  "ocs.approved": "Skrypt OCR „{name}” potwierdzony i włączony.",
  "ocs.base64": "Wysyłaj obrazy także w base64",
  "ocs.base64_tip": "Oprócz ścieżek plików PNG umieszcza obrazy w base64 w JSON. Przydatne, gdy skrypt nie może czytać plików.",
- "ocs.beta_note": "Funkcja testowa w 4.1 beta. Stabilną wersją nadal jest 4.0.9.",
  "ocs.builtin_note": "Twój skrypt OCR pozostaje zapisany. Wróć do „Mój skrypt”, aby znów go używać.",
  "ocs.c_after": "Resztą zajmuje się aplikacja: przechwytywanie, miniatura, wykrywanie zmian, czyszczenie tekstu, reguły zamiany, filtry i tłumaczenie.",
  "ocs.c_dual": "W trybie dwóch kanałów zawsze przychodzą 2 obrazy w kolejności [kanał A, kanał B], a skrypt zwraca 2 wyniki. W jednym kanale 1 obraz i 1 wynik.",
